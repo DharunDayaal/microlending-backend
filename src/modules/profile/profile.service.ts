@@ -1,4 +1,3 @@
-// place at: src/services/profileService.ts
 import { AppError } from "../../shared/errors/AppError";
 import { comparePassword, hashPassword } from "../auth/password";
 import { hashRefreshToken } from "../auth/jwt";
@@ -19,10 +18,11 @@ import type {
   StatsQuerySchema,
   TeamQuerySchema,
   UpdateDefaultsSchema,
-  UpdateLimitsSchema,
   UpdateProfileSchema,
 } from "./profile.schema";
 import { calculateTotalWeeks } from "../loans/loan.utils";
+import { assertWithinLimits, getSettings } from "../settings/settings.service";
+import { assertPasswordAllowed } from "../auth/password.policy";
 import { pageFromExtraRow, pageOffset } from "../../shared/utils/pagination";
 import { recordAudit, changedValues } from "../audit/audit.service";
 import { AUDIT } from "../audit/audit.actions";
@@ -57,7 +57,7 @@ async function buildProfile(user: Repo.UserRow) {
     }
   }
 
-  const limits = await Repo.getLimitsRepo();
+  const settings = await getSettings();
   return {
     ...user,
     default_upfront_fee_percentage: eff.default_upfront_fee_percentage,
@@ -67,7 +67,7 @@ async function buildProfile(user: Repo.UserRow) {
     defaults_inherited: inherited,
     defaults_source_admin_id: sourceAdminId,
     can_edit_defaults: user.role !== "USER",
-    limits,
+    settings,
   };
 }
 
@@ -184,6 +184,9 @@ export async function changePassword(
   payload: ChangePasswordSchema,
   meta?: AuditMeta,
 ): Promise<{ other_sessions_signed_out: number }> {
+  const { auth } = await getSettings();
+  assertPasswordAllowed(payload.new_password, auth);
+
   const newHash = await hashPassword(payload.new_password);
   const keepHash = payload.refresh_token
     ? hashRefreshToken(payload.refresh_token)
@@ -272,7 +275,7 @@ export async function updateDefaults(
   }
   const before = await Repo.findUserRepo(user.id);
   if (!before) throw new AppError(404, "Account not found");
-  const limits = await Repo.getLimitsRepo();
+  const { limits, schedule } = await getSettings();
 
   const fee =
     payload.default_upfront_fee_percentage ??
@@ -281,26 +284,9 @@ export async function updateDefaults(
     payload.default_interest_percentage ?? before.default_interest_percentage!;
   const months = payload.default_total_months ?? before.default_total_months!;
 
-  if (fee < 0 || fee > limits.max_fee_percent) {
-    throw new AppError(
-      400,
-      `Upfront fee must be between 0 and ${limits.max_fee_percent}%`,
-    );
-  }
-  if (interest < 0 || interest > limits.max_interest_percent) {
-    throw new AppError(
-      400,
-      `Interest must be between 0 and ${limits.max_interest_percent}%`,
-    );
-  }
-  if (months < limits.min_months || months > limits.max_months) {
-    throw new AppError(
-      400,
-      `Term must be between ${limits.min_months} and ${limits.max_months} months`,
-    );
-  }
+  assertWithinLimits(limits, { months, fee, interest });
 
-  const weeks = calculateTotalWeeks(months);
+  const weeks = calculateTotalWeeks(months, schedule.weeks_per_month);
   const updated = await withTransaction(async (client) => {
     const row = await Repo.updateDefaultsRepo(client, user.id, {
       fee,
@@ -330,72 +316,6 @@ export async function updateDefaults(
     return row;
   });
   return buildProfile(updated);
-}
-
-export async function getLimits() {
-  return Repo.getLimitsRepo();
-}
-
-export async function updateLimits(
-  user: RequestingUser,
-  payload: UpdateLimitsSchema,
-  meta?: AuditMeta,
-) {
-  if (user.role !== "SUPER_ADMIN") {
-    throw new AppError(403, "Only the super admin can change global limits");
-  }
-  const before = await Repo.getLimitsRepo();
-  const next: Repo.Limits = { ...before };
-  for (const [k, v] of Object.entries(payload)) {
-    if (v !== undefined) (next as unknown as Record<string, number>)[k] = v;
-  }
-  if (next.min_principal > next.max_principal) {
-    throw new AppError(
-      400,
-      "Minimum principal cannot exceed maximum principal",
-    );
-  }
-  if (next.min_months > next.max_months) {
-    throw new AppError(400, "Minimum term cannot exceed maximum term");
-  }
-
-  return withTransaction(async (client) => {
-    // one writer at a time; the read below then sees the latest committed limits
-    await client.query("SELECT pg_advisory_xact_lock(hashtext('loan_limits'))");
-
-    const before = await Repo.getLimitsRepo(client);
-    const next: Repo.Limits = { ...before };
-    for (const [k, v] of Object.entries(payload)) {
-      if (v !== undefined) (next as unknown as Record<string, number>)[k] = v;
-    }
-    if (next.min_principal > next.max_principal) {
-      throw new AppError(
-        400,
-        "Minimum principal cannot exceed maximum principal",
-      );
-    }
-    if (next.min_months > next.max_months) {
-      throw new AppError(400, "Minimum term cannot exceed maximum term");
-    }
-
-    const diff = changedValues(
-      before as unknown as Record<string, unknown>,
-      next as unknown as Record<string, unknown>,
-      Object.keys(next),
-    );
-    if (!diff) return before; // nothing changed
-
-    await Repo.upsertLimitsRepo(client, next, user.id);
-    await recordAudit(client, {
-      action: AUDIT.LOAN_LIMITS_UPDATED,
-      actor_id: user.id,
-      target_id: null,
-      ...diff,
-      meta,
-    });
-
-    return next;
-  });
 }
 
 const todayIst = () =>

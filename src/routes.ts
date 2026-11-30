@@ -10,11 +10,8 @@ import {
   analyticsCache,
   clearAnalyticsCacheOnWrite,
 } from "./modules/analytics/analytics.cache";
-import {
-  adminsRouter,
-  meRouter,
-  settingsRouter,
-} from "./modules/profile/profile.routes";
+import { adminsRouter, meRouter } from "./modules/profile/profile.routes";
+import settingsRouter from "./modules/settings/settings.routes";
 import employeeRouter from "./modules/employees/employee.routes";
 import auditRouter from "./modules/audit/audit.routes";
 import exportRouter, {

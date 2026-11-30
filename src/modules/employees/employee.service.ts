@@ -8,6 +8,7 @@ import type { EmployeeDetail } from "./employee.types";
 import type { ListEmployeesQuerySchema } from "./employee.schema";
 import type { CreateEmployeeSchema } from "./employee.schema";
 import { calculateTotalWeeks } from "../loans/loan.utils";
+import { getSettings } from "../settings/settings.service";
 import type { AdminUserPublic, RequestingUser } from "../auth/auth.types";
 import { AUDIT } from "../audit/audit.actions";
 import { recordAudit } from "../audit/audit.service";
@@ -72,6 +73,7 @@ export async function createEmployee(
   } else {
     throw new AppError(403, "You don't have permission to create employees");
   }
+  const { schedule } = await getSettings();
   try {
     const employee = await withTransaction(async (client) => {
       const created = await Repo.createEmployeeRepo(
@@ -87,6 +89,7 @@ export async function createEmployee(
           default_total_months: payload.default_total_months,
           default_total_weeks: calculateTotalWeeks(
             payload.default_total_months,
+            schedule.weeks_per_month,
           ),
         },
         client,

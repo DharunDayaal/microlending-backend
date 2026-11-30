@@ -3,6 +3,8 @@ import { compareOtp } from "./otp.utils";
 import { comparePassword } from "./password";
 import { hashRefreshToken, signAccessToken, signRefreshToken } from "./jwt";
 import { calculateTotalWeeks } from "../loans/loan.utils";
+import { assertWithinLimits, getSettings } from "../settings/settings.service";
+import { assertPasswordAllowed } from "./password.policy";
 import * as AuthRepository from "./auth.repository";
 import {
   AdminUserPublic,
@@ -77,8 +79,18 @@ export async function registerAdmin(
   payload: RegisterAdminPayload,
   meta?: AuditMeta,
 ): Promise<AdminUserPublic> {
+  const { auth, limits, loan_defaults, schedule } = await getSettings();
+  assertPasswordAllowed(payload.password, auth);
+
+  // starting loan defaults: what was sent, else settings.loan_defaults
+  const fee =
+    payload.default_upfront_fee_percentage ?? loan_defaults.upfront_fee_percent;
+  const interest =
+    payload.default_interest_percentage ?? loan_defaults.interest_percent;
+  const months = payload.default_total_months ?? loan_defaults.total_months;
+  assertWithinLimits(limits, { months, fee, interest });
+
   const passwordHash = await hashPassword(payload.password);
-  const totalWeeks = calculateTotalWeeks(payload.default_total_months);
   const validSince = new Date(
     Date.now() - VERIFIED_OTP_VALID_FOR_MINUTES * 60 * 1000,
   );
@@ -86,7 +98,10 @@ export async function registerAdmin(
   const adminPayload = {
     ...payload,
     password_hash: passwordHash,
-    default_total_weeks: totalWeeks,
+    default_upfront_fee_percentage: fee,
+    default_interest_percentage: interest,
+    default_total_months: months,
+    default_total_weeks: calculateTotalWeeks(months, schedule.weeks_per_month),
   };
 
   try {
@@ -121,10 +136,9 @@ export async function registerAdmin(
           email: created.email,
           role: created.role,
           is_verified: created.is_verified,
-          default_upfront_fee_percentage:
-            payload.default_upfront_fee_percentage,
-          default_interest_percentage: payload.default_interest_percentage,
-          default_total_months: payload.default_total_months,
+          default_upfront_fee_percentage: fee,
+          default_interest_percentage: interest,
+          default_total_months: months,
         },
         meta,
       });
@@ -333,6 +347,9 @@ export async function resetPassword(
     // Generic message — don't reveal whether this email/phone has an account
     throw new AppError(400, "Invalid request");
   }
+
+  const { auth } = await getSettings();
+  assertPasswordAllowed(payload.new_password, auth);
 
   const validSince = new Date(
     Date.now() - VERIFIED_OTP_VALID_FOR_MINUTES * 60 * 1000,

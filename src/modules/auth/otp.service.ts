@@ -4,13 +4,24 @@ import * as OtpRepository from "./otp.repository";
 import { AppError } from "../../shared/errors/AppError";
 import { compareOtp, hashOtp } from "./otp.utils";
 import { sendOtpSms } from "../../shared/integrations/sms";
-import {
-  OTP_EXPIRY_MINUTES,
-  OTP_MAX_ATTEMPTS,
-  OTP_RESEND_COOLDOWN_SECONDS,
-} from "../../shared/constants";
+import { OTP_EXPIRY_MINUTES, OTP_MAX_ATTEMPTS } from "../../shared/constants";
 import { generateOtp } from "./otp.utils";
 import { withTransaction } from "../../config/database";
+import { getSettings } from "../settings/settings.service";
+import type { AuthSettings } from "../settings/settings.types";
+
+/** Sends older than this no longer make the next wait longer. */
+const RESEND_WINDOW_MS = 60 * 60 * 1000;
+
+/**
+ * Seconds to wait after the latest code before another can be sent:
+ * otp_resend_seconds, plus otp_resend_step_seconds for every earlier resend.
+ * `sends` is how many unverified codes went out in the last hour (at least 1).
+ */
+function resendWaitSeconds(sends: number, auth: AuthSettings): number {
+  const resends = Math.max(sends - 1, 0);
+  return auth.otp_resend_seconds + resends * auth.otp_resend_step_seconds;
+}
 
 export async function requestOtp(
   phone_number: string,
@@ -37,6 +48,8 @@ export async function requestOtp(
     if (!existing) sendSms = false;
   }
 
+  const { auth } = await getSettings();
+
   const otp = await withTransaction(async (client) => {
     // One request per phone + purpose at a time. The lock is released at
     // COMMIT/ROLLBACK, and it is taken before the cooldown read, so the secondre
@@ -51,12 +64,24 @@ export async function requestOtp(
       client,
     );
     if (lastOtp) {
+      const sends = await OtpRepository.countUnverifiedOtpsSinceRepo(
+        normalizedPhoneNumber,
+        purpose,
+        new Date(Date.now() - RESEND_WINDOW_MS),
+        client,
+      );
       const secondsSinceLastOtp =
         (Date.now() - lastOtp.created_at.getTime()) / 1000;
-      if (secondsSinceLastOtp < OTP_RESEND_COOLDOWN_SECONDS) {
+      const retryAfter = Math.ceil(
+        resendWaitSeconds(sends, auth) - secondsSinceLastOtp,
+      );
+      if (retryAfter > 0) {
         throw new AppError(
           429,
-          `Please wait ${Math.ceil(OTP_RESEND_COOLDOWN_SECONDS - secondsSinceLastOtp)} seconds before requesting a new OTP`,
+          `Please wait ${retryAfter} seconds before requesting a new OTP`,
+          true,
+          "OTP_RESEND_TOO_SOON",
+          { retry_after_seconds: retryAfter },
         );
       }
     }

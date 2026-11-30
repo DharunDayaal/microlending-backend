@@ -16,6 +16,8 @@ export const publicRoutes: RBACPublicRule[] = [
   { method: "POST", path: "/api/auth/otp/request" },
   { method: "POST", path: "/api/auth/otp/verify" },
   { method: "POST", path: "/api/auth/refresh" },
+  // the auth settings group, for the sign-in and register screens
+  { method: "GET", path: "/api/settings/public/auth" },
 ] as const;
 
 const ALL = ["SUPER_ADMIN", "ADMIN", "USER"] as const;
@@ -212,8 +214,11 @@ const profileRbacRules: RBACRule[] = [
   { method: "PATCH", path: "/api/admins/:id/verification", roles: [...SUPER] },
   { method: "PATCH", path: "/api/admins/:id/active", roles: [...SUPER] },
 
-  { method: "GET", path: "/api/settings/limits", roles: [...ALL] },
-  { method: "PATCH", path: "/api/settings/limits", roles: [...SUPER] },
+];
+
+const settingsRbacRules: RBACRule[] = [
+  { method: "GET", path: "/api/settings/get", roles: [...ALL] },
+  { method: "PATCH", path: "/api/settings/update", roles: [...SUPER] },
 ];
 
 const employeeRbacRules = [
@@ -291,6 +296,7 @@ export function getAllowedRoles(
     ...rbacRules,
     ...analyticsRbacRules,
     ...profileRbacRules,
+    ...settingsRbacRules,
     ...employeeRbacRules,
     ...analyticsAdvancedRbacRules,
     ...auditRbacRules,
