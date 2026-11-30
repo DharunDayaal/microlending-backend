@@ -28,24 +28,6 @@ export interface UserRow {
   updated_at: string;
 }
 
-export interface Limits {
-  min_principal: number;
-  max_principal: number;
-  min_months: number;
-  max_months: number;
-  max_fee_percent: number;
-  max_interest_percent: number;
-}
-
-export const DEFAULT_LIMITS: Limits = {
-  min_principal: 500,
-  max_principal: 1_000_000,
-  min_months: 0.5,
-  max_months: 12,
-  max_fee_percent: 20,
-  max_interest_percent: 100,
-};
-
 export async function findUserRepo(
   id: string,
   client: Client = getPool(),
@@ -331,33 +313,6 @@ export async function setAdminFlagRepo(
     [value, id],
   );
   return response.rows[0] as UserRow;
-}
-
-export async function getLimitsRepo(
-  client: Client = getPool(),
-): Promise<Limits> {
-  const response = await client.query(
-    `SELECT value FROM app_settings WHERE key = 'loan_limits'`,
-  );
-  return {
-    ...DEFAULT_LIMITS,
-    ...((response.rows[0]?.value as Partial<Limits>) ?? {}),
-  };
-}
-
-export async function upsertLimitsRepo(
-  client: Client,
-  limits: Limits,
-  userId: string,
-): Promise<void> {
-  await client.query(
-    `INSERT INTO app_settings (key, value, updated_by, updated_at)
-     VALUES ('loan_limits', $1::jsonb, $2, now())
-     ON CONFLICT (key) DO UPDATE
-       SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by,
-           updated_at = now()`,
-    [JSON.stringify(limits), userId],
-  );
 }
 
 export async function insertAuditRepo(

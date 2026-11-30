@@ -23,15 +23,21 @@ import { isPastDue } from "./loan.utils";
 import type { PoolClient } from "pg";
 import { AUDIT } from "../audit/audit.actions";
 import { recordAudit } from "../audit/audit.service";
-import { getLimitsRepo } from "../profile/profile.repository";
+import { getSettings } from "../settings/settings.service";
 
 type AuditMeta = Record<string, unknown>;
 
-/** A phone clock can be wrong or the sync late, so collected_at has limits. */
-const COLLECTED_AT_MAX_AGE_DAYS = 7;
+/** A phone clock can run a little fast, so allow this much into the future. */
 const COLLECTED_AT_FUTURE_SKEW_MS = 5 * 60 * 1000;
 
-function parseCollectedAt(raw: string | undefined): Date | undefined {
+/**
+ * A phone clock can be wrong or the sync late, so collected_at has limits. The
+ * maximum age is settings.offline.payment_max_age_days.
+ */
+function parseCollectedAt(
+  raw: string | undefined,
+  maxAgeDays: number,
+): Date | undefined {
   if (!raw) return undefined;
   const at = new Date(raw);
   if (Number.isNaN(at.getTime())) {
@@ -41,10 +47,13 @@ function parseCollectedAt(raw: string | undefined): Date | undefined {
   if (at.getTime() > now + COLLECTED_AT_FUTURE_SKEW_MS) {
     throw new AppError(400, "collected_at cannot be in the future");
   }
-  if (at.getTime() < now - COLLECTED_AT_MAX_AGE_DAYS * 86_400_000) {
+  if (at.getTime() < now - maxAgeDays * 86_400_000) {
     throw new AppError(
       400,
-      `collected_at is older than ${COLLECTED_AT_MAX_AGE_DAYS} days. Please contact your admin`,
+      `collected_at is older than ${maxAgeDays} days. Please contact your admin`,
+      true,
+      undefined,
+      { max_age_days: maxAgeDays },
     );
   }
   return at;
@@ -101,14 +110,16 @@ function getLoanScope(user: RequestingUser): {
   };
 }
 
+/** settings.schedule.overdue_grace_weeks: weeks after the term before "overdue". */
 function deriveIsOverdue(
   loan: Pick<Loan, "status" | "issued_at" | "total_weeks">,
   outstandingBalance: number,
+  overdueGraceWeeks: number,
 ): boolean {
   if (outstandingBalance <= 0) return false;
   if (loan.status === "OVERDUE") return true; // flipped by the nightly job or by collectPayment
-  // Fallback for the gap between the term ending and the next cron run
-  return loan.status === "ACTIVE" && isPastDue(loan as Loan);
+  // Fallback for the gap between the term (plus grace) ending and the next cron run
+  return loan.status === "ACTIVE" && isPastDue(loan, overdueGraceWeeks);
 }
 
 const TERMINAL_STATUSES: LoanStatus[] = ["PAID_OFF", "CLOSED", "DEFAULTED"];
@@ -144,47 +155,6 @@ export async function assertCanIssueLoan(
     );
   }
   return customer.owning_admin_id;
-}
-
-/** Checks a loan against the global limits set in /api/settings/limits. */
-export async function assertWithinLoanLimits(input: {
-  nominal_amount: number;
-  fee_percent: number;
-  interest_percent: number;
-  months: number;
-}): Promise<void> {
-  const l = await getLimitsRepo();
-
-  if (
-    input.nominal_amount < l.min_principal ||
-    input.nominal_amount > l.max_principal
-  ) {
-    throw new AppError(
-      400,
-      `Loan amount must be between ${l.min_principal} and ${l.max_principal}`,
-    );
-  }
-  if (input.months < l.min_months || input.months > l.max_months) {
-    throw new AppError(
-      400,
-      `Term must be between ${l.min_months} and ${l.max_months} months`,
-    );
-  }
-  if (input.fee_percent < 0 || input.fee_percent > l.max_fee_percent) {
-    throw new AppError(
-      400,
-      `Upfront fee must be between 0 and ${l.max_fee_percent}%`,
-    );
-  }
-  if (
-    input.interest_percent < 0 ||
-    input.interest_percent > l.max_interest_percent
-  ) {
-    throw new AppError(
-      400,
-      `Interest must be between 0 and ${l.max_interest_percent}%`,
-    );
-  }
 }
 
 export async function createLoan(
@@ -240,11 +210,15 @@ export async function collectPayment(
   if (amountPaid <= 0) {
     throw new AppError(400, "Amount paid must be a positive number");
   }
-  const collectedAt = parseCollectedAt(opts.collectedAt);
+  const { offline, schedule } = await getSettings();
+  const rules: PaymentRules = {
+    collectedAt: parseCollectedAt(opts.collectedAt, offline.payment_max_age_days),
+    overdueGraceWeeks: schedule.overdue_grace_weeks,
+  };
 
   try {
     return await withTransaction((client) =>
-      collectPaymentTx(client, loanId, weekNumber, amountPaid, user, opts, collectedAt, meta),
+      collectPaymentTx(client, loanId, weekNumber, amountPaid, user, opts, rules, meta),
     );
   } catch (error) {
     // Same key sent for two different loans at the same moment: the loan locks
@@ -259,6 +233,13 @@ export async function collectPayment(
   }
 }
 
+/** Worked out from settings before the transaction starts. */
+type PaymentRules = {
+  /** when the money was collected (validated device time), if the app sent it */
+  collectedAt?: Date;
+  overdueGraceWeeks: number;
+};
+
 async function collectPaymentTx(
   client: PoolClient,
   loanId: string,
@@ -266,7 +247,7 @@ async function collectPaymentTx(
   amountPaid: number,
   user: RequestingUser,
   opts: CollectPaymentOptions,
-  collectedAt: Date | undefined,
+  { collectedAt, overdueGraceWeeks }: PaymentRules,
   meta?: AuditMeta,
 ): Promise<CollectPaymentResult> {
   const loan = await LoanRepository.findLoanByIdForUpdateRepo(client, loanId);
@@ -423,7 +404,11 @@ async function collectPaymentTx(
       { status: "PAID_OFF", closed_at: updatedLoan.closed_at ?? null },
       { ...meta, source: "PAYMENT_COLLECTED" },
     );
-  } else if (loan.status === "ACTIVE" && weekIsPastTerm) {
+  } else if (
+    loan.status === "ACTIVE" &&
+    weekNumber > loan.total_weeks + overdueGraceWeeks
+  ) {
+    // paying a week past the term and the grace period: the loan is overdue
     await LoanRepository.updateLoanStatusRepo(client, loanId, "OVERDUE");
     updatedLoan = { ...loan, status: "OVERDUE" };
     await auditStatusChange(
@@ -453,12 +438,17 @@ export async function getLoanById(
   }
   await assertLoanAccess(loan, user);
 
+  const { schedule } = await getSettings();
   const outstandingBalance = loan.total_payable_amount - loan.total_collected;
 
   return {
     ...loan,
     outstanding_amount: outstandingBalance,
-    is_overdue: deriveIsOverdue(loan, outstandingBalance),
+    is_overdue: deriveIsOverdue(
+      loan,
+      outstandingBalance,
+      schedule.overdue_grace_weeks,
+    ),
     tracks: loan.tracks.map((track) => ({
       ...track,
       remaining_balance: Math.max(
@@ -479,13 +469,17 @@ export async function listLoans(
     owning_admin_id: scope.owningAdminId,
     customer_created_by: scope.createdBy,
   };
-  const { rows, total } = await LoanRepository.listLoansRepo(scopedFilters);
+  const [{ rows, total }, { schedule }] = await Promise.all([
+    LoanRepository.listLoansRepo(scopedFilters),
+    getSettings(),
+  ]);
 
   const withOverdue = rows.map((row) => ({
     ...row,
     is_overdue: deriveIsOverdue(
       row,
       row.total_payable_amount - row.total_collected,
+      schedule.overdue_grace_weeks,
     ),
   }));
 
@@ -631,19 +625,26 @@ export async function listCollectionsDue(
     referred_customers: number;
   };
 }> {
-  const { rows, total, summary } = await LoanRepository.listCollectionsDueRepo(
-    page,
-    limit,
-    preferredPaymentDay,
-    getLoanScope(user),
-  );
+  const [{ rows, total, summary }, { schedule }] = await Promise.all([
+    LoanRepository.listCollectionsDueRepo(
+      page,
+      limit,
+      preferredPaymentDay,
+      getLoanScope(user),
+    ),
+    getSettings(),
+  ]);
 
   const mappedRows = rows.map((loan) => {
     const outstandingBalance = loan.total_payable_amount - loan.total_collected;
     return {
       ...loan,
       outstanding_amount: outstandingBalance,
-      is_overdue: deriveIsOverdue(loan, outstandingBalance),
+      is_overdue: deriveIsOverdue(
+        loan,
+        outstandingBalance,
+        schedule.overdue_grace_weeks,
+      ),
     };
   });
 

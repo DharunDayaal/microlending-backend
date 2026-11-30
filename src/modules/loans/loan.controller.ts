@@ -17,12 +17,11 @@ import { CreateLoanPayload } from "./loan.types";
 import * as LoanService from "./loan.service";
 import * as AuthRepository from "../auth/auth.repository";
 import { auditContext } from "../audit/audit.service";
+import { assertWithinLimits, getSettings } from "../settings/settings.service";
+import { calculateTotalWeeks } from "./loan.utils";
 
 const percentOf = (amount: number, percent: number) =>
   Math.round((amount * percent) / 100);
-
-const calculateTotalWeeks = (totalMonths: number) =>
-  Math.round(totalMonths * 4);
 
 export async function createLoan(
   req: Request,
@@ -77,14 +76,15 @@ export async function createLoan(
       interest_percentage ?? defaultsSource.default_interest_percentage!;
     const months = total_months ?? defaultsSource.default_total_months!;
 
-    await LoanService.assertWithinLoanLimits({
-      nominal_amount,
-      fee_percent: feePercent,
-      interest_percent: interestPercent,
+    const { limits, schedule } = await getSettings();
+    assertWithinLimits(limits, {
+      principal: nominal_amount,
       months,
+      fee: feePercent,
+      interest: interestPercent,
     });
 
-    const totalWeeks = calculateTotalWeeks(months);
+    const totalWeeks = calculateTotalWeeks(months, schedule.weeks_per_month);
 
     const upfrontFee = percentOf(nominal_amount, feePercent);
     const disbursedAmount = nominal_amount - upfrontFee;

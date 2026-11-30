@@ -1,5 +1,3 @@
-// place at: src/routes/profileRoutes.ts
-// mount in routes/index.ts:
 import { Router } from "express";
 import { validateQuery } from "../../shared/middleware/validateQuery";
 import * as C from "./profile.controller";
@@ -12,7 +10,6 @@ import {
 
 export const meRouter = Router();
 export const adminsRouter = Router();
-export const settingsRouter = Router();
 
 
 meRouter.get("/", C.getMe);
@@ -29,6 +26,3 @@ meRouter.get("/team", validateQuery(teamQuerySchema), C.getTeam);
 adminsRouter.get("/", validateQuery(listAdminsQuerySchema), C.listAdmins);
 adminsRouter.patch("/:id/verification", C.setAdminVerification);
 adminsRouter.patch("/:id/active", C.setAdminActive);
-
-settingsRouter.get("/limits", C.getLimits);
-settingsRouter.patch("/limits", C.updateLimits);

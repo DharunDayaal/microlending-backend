@@ -33,9 +33,10 @@ export interface RegisterAdminPayload {
   phone_number: string;
   email?: string;
   password: string;
-  default_upfront_fee_percentage: number;
-  default_interest_percentage: number;
-  default_total_months: number;
+  /** when left out, filled from settings.loan_defaults */
+  default_upfront_fee_percentage?: number;
+  default_interest_percentage?: number;
+  default_total_months?: number;
 }
 
 export interface TokenPair {

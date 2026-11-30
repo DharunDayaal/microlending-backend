@@ -1,6 +1,7 @@
 import * as ReportRepository from "./report.repository";
 import { RequestingUser } from "../auth/auth.types";
 import { CashOutstandingReport, EarningsReport } from "./report.types";
+import { getSettings } from "../settings/settings.service";
 
 /**
  * SUPER_ADMIN: everything. ADMIN: their team (loans.owning_admin_id).
@@ -44,5 +45,11 @@ export async function getOverdueLoans(
   limit: number,
   user: RequestingUser,
 ) {
-  return ReportRepository.getOverdueLoans(page, limit, getReportScope(user));
+  const { schedule } = await getSettings();
+  return ReportRepository.getOverdueLoans(
+    page,
+    limit,
+    getReportScope(user),
+    schedule.overdue_grace_weeks,
+  );
 }

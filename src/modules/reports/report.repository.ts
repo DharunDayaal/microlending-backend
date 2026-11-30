@@ -82,14 +82,21 @@ export async function getEarningsTotalsRepo(scope: ReportScope = {}): Promise<{
   return result.rows[0];
 }
 
+/**
+ * Loans that are OVERDUE / DEFAULTED, or still ACTIVE but past the term plus
+ * `overdueGraceWeeks` (settings.schedule) before the nightly job flips them.
+ * days_past_due counts from the end of the term.
+ */
 export async function getOverdueLoans(
   page: number,
   limit: number,
   scope: ReportScope = {},
+  overdueGraceWeeks = 0,
 ): Promise<{ rows: OverdueLoanRow[]; total: number }> {
   const offset = (page - 1) * limit;
   const { clause, values } = buildScope(scope);
-  values.push(limit, offset);
+  values.push(overdueGraceWeeks * 7, limit, offset);
+  const graceDaysIndex = values.length - 2;
   const limitIndex = values.length - 1;
   const offsetIndex = values.length;
 
@@ -120,7 +127,7 @@ export async function getOverdueLoans(
       WHERE x.outstanding_balance > 0
         AND (
           x.status IN ('OVERDUE', 'DEFAULTED')
-          OR (x.status = 'ACTIVE' AND x.days_past_due > 0)
+          OR (x.status = 'ACTIVE' AND x.days_past_due > $${graceDaysIndex})
         )
       ORDER BY x.days_past_due DESC, x.outstanding_balance DESC
       LIMIT $${limitIndex} OFFSET $${offsetIndex}

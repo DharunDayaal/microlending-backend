@@ -8,7 +8,6 @@ import {
   changePhoneSchema,
   idParamSchema,
   updateDefaultsSchema,
-  updateLimitsSchema,
   updateProfileSchema,
   verificationSchema,
 } from "./profile.schema";
@@ -159,15 +158,4 @@ export const setAdminActive = wrap(async (req, res) => {
     auditContext(req),
   );
   successResponse(200, res, { admin }, "Admin status updated");
-});
-
-export const getLimits = wrap(async (_req, res) => {
-  const limits = await Service.getLimits();
-  successResponse(200, res, { limits }, "Limits fetched successfully");
-});
-
-export const updateLimits = wrap(async (req, res) => {
-  const payload = updateLimitsSchema.parse(req.body);
-  const limits = await Service.updateLimits(req.user!, payload);
-  successResponse(200, res, { limits }, "Limits updated successfully");
 });

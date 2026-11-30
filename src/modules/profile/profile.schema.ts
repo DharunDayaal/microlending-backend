@@ -37,7 +37,8 @@ export const changePhoneSchema = z.object({
 export const changePasswordSchema = z
   .object({
     current_password: z.string().min(1, "Current password is required"),
-    new_password: z.string().min(8, "Password needs at least 8 characters"),
+    // length and character rules come from settings.auth (checked in the service)
+    new_password: z.string().min(1, "New password is required"),
     refresh_token: z.string().min(1).optional(),
   })
   .refine((v) => v.current_password !== v.new_password, {
@@ -83,24 +84,6 @@ export const listAdminsQuerySchema = z.object({
 export const verificationSchema = z.object({ is_verified: z.boolean() });
 export const activeSchema = z.object({ is_active: z.boolean() });
 
-const positive = z.number().positive();
-export const updateLimitsSchema = z
-  .object({
-    min_principal: positive.optional(),
-    max_principal: positive.optional(),
-    min_months: decimal1("Minimum term").pipe(positive).optional(),
-    max_months: decimal1("Maximum term").pipe(positive).optional(),
-    max_fee_percent: decimal1("Max fee")
-      .pipe(z.number().min(0).max(100))
-      .optional(),
-    max_interest_percent: decimal1("Max interest")
-      .pipe(z.number().min(0).max(1000))
-      .optional(),
-  })
-  .refine((v) => Object.values(v).some((x) => x !== undefined), {
-    message: "Send at least one limit to change",
-  });
-
 export const idParamSchema = uuid;
 
 export type UpdateProfileSchema = z.infer<typeof updateProfileSchema>;
@@ -111,4 +94,3 @@ export type StatsQuerySchema = z.infer<typeof statsQuerySchema>;
 export type TeamQuerySchema = z.infer<typeof teamQuerySchema>;
 export type SessionsQuerySchema = z.infer<typeof sessionsQuerySchema>;
 export type ListAdminsQuerySchema = z.infer<typeof listAdminsQuerySchema>;
-export type UpdateLimitsSchema = z.infer<typeof updateLimitsSchema>;

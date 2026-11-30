@@ -40,6 +40,27 @@ export async function findLatestOtpRepo(
   return result.rows[0] ?? null;
 }
 
+/**
+ * Codes sent to this phone for this purpose since `since` that were never
+ * verified: the sends in the current sign-in attempt, used for the resend wait.
+ */
+export async function countUnverifiedOtpsSinceRepo(
+  phone_number: string,
+  purpose: OtpPurpose,
+  since: Date,
+  client: Pool | PoolClient = getPool(),
+): Promise<number> {
+  const result = await client.query(
+    `
+      SELECT COUNT(*)::int AS n FROM otp_codes
+      WHERE phone_number = $1 AND purpose = $2
+        AND verified_at IS NULL AND created_at > $3
+    `,
+    [phone_number, purpose, since],
+  );
+  return result.rows[0].n;
+}
+
 export async function findLatestOtpForUpdateRepo(
   client: PoolClient,
   phoneNumber: string,

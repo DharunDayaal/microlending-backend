@@ -4,10 +4,12 @@ export const registerSchema = z.object({
   user_name: z.string().min(1),
   phone_number: z.string().min(6),
   email: z.email().optional(),
-  password: z.string().min(8),
-  default_upfront_fee_percentage: z.number().min(0).max(100),
-  default_interest_percentage: z.number().min(0).max(100),
-  default_total_months: z.number().positive(),
+  // length and character rules come from settings.auth (checked in the service)
+  password: z.string().min(1),
+  // when left out, filled from settings.loan_defaults
+  default_upfront_fee_percentage: z.number().min(0).max(100).optional(),
+  default_interest_percentage: z.number().min(0).max(100).optional(),
+  default_total_months: z.number().positive().optional(),
 });
 
 export const requestOtpSchema = z.object({
@@ -31,7 +33,7 @@ export const verifyOtpSchema = z.object({
 
 export const loginByEmailSchema = z.object({
   email: z.email(),
-  password: z.string().min(8),
+  password: z.string().min(1),
 });
 
 export const loginByPhoneSchema = z.object({
@@ -48,7 +50,8 @@ export const resetPasswordSchema = z
   .object({
     email: z.string().email().optional(),
     phone_number: z.string().min(6).optional(),
-    new_password: z.string().min(8),
+    // rules come from settings.auth (checked in the service)
+    new_password: z.string().min(1),
   })
   .refine((data) => !!data.email !== !!data.phone_number, {
     message: "Provide exactly one of email or phone_number",
