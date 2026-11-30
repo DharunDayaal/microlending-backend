@@ -6,8 +6,6 @@ type Client = Pool | PoolClient;
 
 /** app_settings key of the settings record ({ version, limits, loan_defaults, ... }). */
 const SETTINGS_KEY = "settings";
-/** Where the limits lived before the settings record. Read only until the first save. */
-const LEGACY_LIMITS_KEY = "loan_limits";
 
 export interface StoredSettings {
   /** what was saved; groups or keys may be missing and are filled from defaults */
@@ -19,42 +17,17 @@ export interface StoredSettings {
 }
 
 /**
- * The saved settings record. Before anything has been saved it is built from the
- * legacy loan_limits row, so the limits a super admin already set carry over.
- * Returns null when neither row exists.
+ * The saved settings record, or null before migration 017 has created it
+ * (every setting then uses its default).
  */
 export async function readSettingsRepo(
   client: Client = getPool(),
 ): Promise<StoredSettings | null> {
-  const { rows } = await client.query<{
-    key: string;
-    value: Record<string, unknown>;
-    updated_at: Date;
-    updated_by: string | null;
-  }>(
-    `SELECT key, value, updated_at, updated_by
-     FROM app_settings WHERE key IN ($1, $2)`,
-    [SETTINGS_KEY, LEGACY_LIMITS_KEY],
+  const { rows } = await client.query<StoredSettings>(
+    `SELECT value, updated_at, updated_by FROM app_settings WHERE key = $1`,
+    [SETTINGS_KEY],
   );
-
-  const current = rows.find((r) => r.key === SETTINGS_KEY);
-  if (current) {
-    return {
-      value: current.value as StoredSettings["value"],
-      updated_at: current.updated_at,
-      updated_by: current.updated_by,
-    };
-  }
-
-  const legacy = rows.find((r) => r.key === LEGACY_LIMITS_KEY);
-  if (legacy) {
-    return {
-      value: { limits: legacy.value },
-      updated_at: legacy.updated_at,
-      updated_by: legacy.updated_by,
-    };
-  }
-  return null;
+  return rows[0] ?? null;
 }
 
 /** Saves the whole record. Call inside a transaction that holds lockSettingsRepo. */

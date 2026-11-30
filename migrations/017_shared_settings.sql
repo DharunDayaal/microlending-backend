@@ -1,6 +1,8 @@
 -- 017: shared app settings (docs: "Shared app settings backend spec")
--- Safe to run more than once. Until it runs, the API already works: it reads
--- the old loan_limits row and treats every other setting as its default.
+-- Safe to run more than once. Run it right after deploying the settings code:
+-- until it runs, the API uses the default for every setting, including limits
+-- (₹500 minimum principal, 20% maximum fee) instead of the saved loan_limits.
+-- After it runs, the loan_limits row is unused and can be deleted.
 
 -- 1. The settings record. Copies the limits a super admin already saved; every
 --    other group is left out, so the API fills it with the default (same as today).
