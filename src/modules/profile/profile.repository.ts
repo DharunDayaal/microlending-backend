@@ -315,29 +315,6 @@ export async function setAdminFlagRepo(
   return response.rows[0] as UserRow;
 }
 
-export async function insertAuditRepo(
-  client: Client,
-  entry: {
-    actor_id: string;
-    target_id: string | null;
-    action: string;
-    old_value?: unknown;
-    new_value?: unknown;
-  },
-): Promise<void> {
-  await client.query(
-    `INSERT INTO audit_logs (actor_id, target_id, action, old_value, new_value)
-     VALUES ($1, $2, $3, $4::jsonb, $5::jsonb)`,
-    [
-      entry.actor_id,
-      entry.target_id,
-      entry.action,
-      entry.old_value === undefined ? null : JSON.stringify(entry.old_value),
-      entry.new_value === undefined ? null : JSON.stringify(entry.new_value),
-    ],
-  );
-}
-
 // customers who paid in a range, same scope rules as analytics
 export async function countCustomersPaidRepo(
   scope: { owningAdminId?: string; createclienty?: string },

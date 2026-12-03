@@ -29,7 +29,6 @@ import {
   TODAY,
   TZ,
   loanScopeSql as scopeSql,
-  nextCursor,
   req,
   todayIst,
 } from "./exportSql";

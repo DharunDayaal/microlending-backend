@@ -1,4 +1,3 @@
-// place at: src/schemas/profileSchema.ts
 import { z } from "zod";
 import { paginationShape } from "../../shared/utils/pagination";
 

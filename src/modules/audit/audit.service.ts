@@ -126,23 +126,6 @@ export async function recordAuditSafe(
 }
 
 /**
- * For jobs and other work done by the system itself (nightly overdue job...).
- * Stored with actor_id NULL and meta.actor_type = "SYSTEM", so the list shows
- * the actor as "System" and meta.source names the job.
- */
-export function recordSystemAudit(
-  db: Db,
-  job: string,
-  entry: Omit<AuditEntry, "actor_id">,
-): Promise<boolean> {
-  return recordAudit(db, {
-    ...entry,
-    actor_id: null,
-    meta: { ...entry.meta, actor_type: "SYSTEM", source: job },
-  });
-}
-
-/**
  * SUPER_ADMIN -> everything (optionally one team via admin_id)
  * ADMIN       -> their team's rows only
  * USER        -> no access

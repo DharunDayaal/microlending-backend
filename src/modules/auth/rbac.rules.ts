@@ -32,19 +32,6 @@ const rbacRules: RBACRule[] = [
     roles: [...ALL],
   },
 
-  // Admin routes
-  { method: "POST", path: "/api/admin/pending", roles: [...SUPER] },
-  {
-    method: "POST",
-    path: "/api/admin/:adminId/verify",
-    roles: [...SUPER],
-  },
-  {
-    method: "POST",
-    path: "/api/admin/:adminId/deactivate",
-    roles: [...SUPER],
-  },
-
   // Loan routes
   {
     method: "GET",
@@ -81,11 +68,6 @@ const rbacRules: RBACRule[] = [
     path: "/api/loans/payments/:loanId",
     roles: [...ALL],
   },
-  {
-    method: "GET",
-    path: "/api/loans/today-summary",
-    roles: [...ALL],
-  },
 
   // Users/Customers routes
   {
@@ -96,6 +78,11 @@ const rbacRules: RBACRule[] = [
   {
     method: "GET",
     path: "/api/users/weekday",
+    roles: [...ALL],
+  },
+  {
+    method: "GET",
+    path: "/api/users/today-summary",
     roles: [...ALL],
   },
   {

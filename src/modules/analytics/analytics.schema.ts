@@ -69,7 +69,6 @@ export const employeesQuerySchema = withRange(
 );
 
 // ---- super admin level -----------------------------------------------------
-export const superRangeQuerySchema = withRange(z.object({ ...rangeShape }));
 export const superAdminsPerformanceQuerySchema = withRange(
   z.object({ ...rangeShape, page, limit }),
 );

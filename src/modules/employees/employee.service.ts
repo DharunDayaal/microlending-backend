@@ -14,8 +14,6 @@ import { AUDIT } from "../audit/audit.actions";
 import { recordAudit } from "../audit/audit.service";
 import { findActiveAdminRepo } from "../users/user.repository";
 
-type AuditMeta = Record<string, unknown>;
-
 /**
  * ADMIN       -> only employees whose admin_id is the caller
  * SUPER_ADMIN -> every employee (optionally one team via admin_id)

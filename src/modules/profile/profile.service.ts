@@ -5,7 +5,7 @@ import {
   PG_UNIQUE_VIOLATION_ERROR_CODE,
   VERIFIED_OTP_VALID_FOR_MINUTES,
 } from "../../shared/constants";
-import { getPool, withTransaction } from "../../config/database";
+import { withTransaction } from "../../config/database";
 import * as OtpRepository from "../auth/otp.repository";
 import * as AnalyticsRepo from "../analytics/analytics.repository";
 import * as Repo from "./profile.repository";

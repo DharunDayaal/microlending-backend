@@ -3,7 +3,6 @@ import {
   createUserSchema,
   customerSubListQuerySchema,
   listUsersQuerySchema,
-  updateUserSchema,
   weekdayUsersQuerySchema,
 } from "./user.schema";
 import { validateBody } from "../../shared/middleware/validateBody";

@@ -58,7 +58,6 @@ export const listPaymentsQuerySchema = z.object({
 export type CreateLoanSchema = z.infer<typeof createLoanSchema>;
 export type CollectPaymentSchema = z.infer<typeof collectPaymentSchema>;
 export type ListLoansQuerySchema = z.infer<typeof listLoansQuerySchema>;
-export type UpdateLoanStatusSchema = z.infer<typeof updateLoanStatusSchema>;
 export type CollectionsDueQuerySchema = z.infer<
   typeof collectionsDueQuerySchema
 >;

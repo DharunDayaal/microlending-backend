@@ -155,7 +155,3 @@ export interface ActiveLoanRow extends Loan {
 export interface PaymentWithWeek extends Payment {
   week_number: number;
 }
-
-export interface PaymentListRow extends PaymentWithWeek {
-  total: number;
-}

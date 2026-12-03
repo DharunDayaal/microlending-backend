@@ -38,7 +38,5 @@ export const weekdayUsersQuerySchema = z.object({
 export const customerSubListQuerySchema = z.object({ ...paginationShape() });
 
 export type CreateUserSchema = z.infer<typeof createUserSchema>;
-export type UpdateUserSchema = z.infer<typeof updateUserSchema>;
-export type ListUsersQuery = z.infer<typeof listUsersQuerySchema>;
 export type WeekdayUsersQuery = z.infer<typeof weekdayUsersQuerySchema>;
 export type CustomerSubListQuery = z.infer<typeof customerSubListQuerySchema>;

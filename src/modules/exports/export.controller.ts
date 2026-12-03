@@ -1,4 +1,3 @@
-// place at: src/controllers/exportController.ts
 import { timingSafeEqual, createHash } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
 import { EXPORT_WORKER_SECRET } from "../../config/env";

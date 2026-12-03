@@ -9,7 +9,6 @@ import * as AuthRepository from "./auth.repository";
 import {
   AdminUserPublic,
   RegisterAdminPayload,
-  RequestingUser,
   TokenPair,
 } from "./auth.types";
 import { hashPassword } from "./password";
