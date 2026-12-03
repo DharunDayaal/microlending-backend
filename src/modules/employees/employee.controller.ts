@@ -1,4 +1,3 @@
-// place at: src/controllers/employeeController.ts
 import type { NextFunction, Request, Response } from "express";
 import { AppError } from "../../shared/errors/AppError";
 import { successResponse } from "../../shared/http/response";

@@ -10,7 +10,6 @@ import {
   ListLoansFilters,
   LoanListRow,
   Weekday,
-  ActiveLoanRow,
   PaymentWithWeek,
   CollectionDueRow,
   LoanDetailRow,
@@ -288,19 +287,6 @@ export async function findLoanWithDetailsRepo(
     [id],
   );
   return result.rows[0] ?? null;
-}
-
-export async function listTracksByLoanIdRepo(
-  loanId: string,
-): Promise<RepaymentTrack[]> {
-  const result = await getPool().query(
-    `
-      SELECT * FROM repayment_tracks WHERE loan_id = $1 ORDER BY week_number ASC
-    `,
-    [loanId],
-  );
-
-  return result.rows;
 }
 
 export async function listLoansRepo(

@@ -10,7 +10,6 @@ import {
   resetPasswordSchema,
 } from "./auth.schema";
 import { validateBody } from "../../shared/middleware/validateBody";
-import { rbacAuth } from "./rbac.middleware";
 
 const router = Router();
 

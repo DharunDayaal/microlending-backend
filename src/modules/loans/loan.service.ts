@@ -16,7 +16,6 @@ import {
   Loan,
   LoanStatus,
   LoanWithSummary,
-  RepaymentTrackResponse,
   Weekday,
 } from "./loan.types";
 import { isPastDue } from "./loan.utils";
@@ -484,20 +483,6 @@ export async function listLoans(
   }));
 
   return { rows: withOverdue, total };
-}
-
-export async function listTracks(
-  loanId: string,
-  user: RequestingUser,
-): Promise<RepaymentTrackResponse[]> {
-  const loan = await LoanRepository.findLoanByIdRepo(loanId);
-  if (!loan) throw new AppError(404, "Loan not found");
-  await assertLoanAccess(loan, user);
-  const tracks = await LoanRepository.listTracksByLoanIdRepo(loanId);
-  return tracks.map((track) => ({
-    ...track,
-    remaining_balance: Math.max(track.target_amount - track.total_collected, 0),
-  }));
 }
 
 export async function updateLoanStatus(

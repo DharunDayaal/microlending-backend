@@ -3,7 +3,6 @@ import {
   createUserRepo,
   getUserByIdRepo,
   getUsersOnWeekdayRepo,
-  checkUserExistsByPhoneNumberRepo,
   updateUserRepo,
   findLoansByUserIdRepo,
   findReferralsByUserIdRepo,
@@ -132,10 +131,6 @@ export async function getUsersOnWeekday(
     ...getScope(user),
   });
   return pageFromExtraRow(rows, q);
-}
-
-export async function checkUserExistsByPhoneNumber(phoneNumber: string) {
-  return checkUserExistsByPhoneNumberRepo(phoneNumber);
 }
 
 export async function updateUser(

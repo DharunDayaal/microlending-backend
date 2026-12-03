@@ -28,8 +28,4 @@ export const createEmployeeSchema = z.object({
 });
 
 export type ListEmployeesQuerySchema = z.infer<typeof listEmployeesQuerySchema>;
-export type EmployeeVerificationSchema = z.infer<
-  typeof employeeVerificationSchema
->;
-export type EmployeeActiveSchema = z.infer<typeof employeeActiveSchema>;
 export type CreateEmployeeSchema = z.infer<typeof createEmployeeSchema>;

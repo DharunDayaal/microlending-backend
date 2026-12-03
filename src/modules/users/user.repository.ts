@@ -258,19 +258,6 @@ export async function getUserByIdRepo(
   };
 }
 
-export async function checkUserExistsByPhoneNumberRepo(
-  phoneNumber: string,
-): Promise<boolean> {
-  const result = await getPool().query(
-    `
-      SELECT 1 FROM customers
-      WHERE phone_number = $1
-    `,
-    [phoneNumber],
-  );
-  return (result.rowCount ?? 0) > 0;
-}
-
 export async function updateUserRepo(
   userId: string,
   payload: UpdateUserPayload,
