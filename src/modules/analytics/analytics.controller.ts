@@ -124,7 +124,10 @@ export const platformOverview = handle(
 export const adminsPerformance = handle(
   "Admin performance fetched successfully",
   (req, res) =>
-    Service.getAdminsPerformance(req.user!, q<SuperAdminsPerformanceQuery>(res)),
+    Service.getAdminsPerformance(
+      req.user!,
+      q<SuperAdminsPerformanceQuery>(res),
+    ),
 );
 export const adminsGrowth = handle(
   "Admin growth fetched successfully",

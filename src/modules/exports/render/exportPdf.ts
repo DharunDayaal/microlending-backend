@@ -137,7 +137,7 @@ function fit(c: Ctx, s: string, o: TextOpts): string {
   const parts = [...segmenter.segment(s)].map((x) => x.segment);
   while (parts.length > 1) {
     parts.pop();
-    const t = parts.join("").trimEnd() + "...";
+    const t = `${parts.join("").trimEnd()}...`;
     if (measure(c, t, o) <= o.maxWidth) return t;
   }
   return parts.join("");
@@ -491,7 +491,11 @@ export function renderTablePdf(input: TableInput): Promise<Buffer> {
       const totalW = weight.reduce((s, w) => s + w, 0);
       const widths = weight.map((w) => (w / totalW) * T_CONTENT_W);
       const xs: number[] = [];
-      widths.reduce((x, w) => (xs.push(x), x + w), TM);
+      let x = TM;
+      for (const w of widths) {
+        xs.push(x);
+        x += w;
+      }
 
       const drawHead = (y: number): number => {
         doc.rect(TM, y, T_CONTENT_W, HEAD_H).fillColor(HEAD_BG).fill();

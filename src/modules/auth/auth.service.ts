@@ -6,7 +6,7 @@ import { calculateTotalWeeks } from "../loans/loan.utils";
 import { assertWithinLimits, getSettings } from "../settings/settings.service";
 import { assertPasswordAllowed } from "./password.policy";
 import * as AuthRepository from "./auth.repository";
-import {
+import type {
   AdminUserPublic,
   RegisterAdminPayload,
   TokenPair,
@@ -19,7 +19,7 @@ import {
 } from "../../shared/constants";
 import { getPool, withTransaction } from "../../config/database";
 import * as OtpRepository from "./otp.repository";
-import {
+import type {
   LoginByEmailSchema,
   LoginByPhoneSchema,
   ResetPasswordSchema,
@@ -165,7 +165,13 @@ export async function loginByEmail(
 ): Promise<{ tokens: TokenPair; admin: AdminUserPublic }> {
   const admin = await AuthRepository.findAdminByEmailRepo(payload.email);
   if (!admin) {
-    await auditLoginFailed("EMAIL", "UNKNOWN_ACCOUNT", null, payload.email, meta);
+    await auditLoginFailed(
+      "EMAIL",
+      "UNKNOWN_ACCOUNT",
+      null,
+      payload.email,
+      meta,
+    );
     throw new AppError(401, "Invalid email or password");
   }
 
@@ -174,12 +180,24 @@ export async function loginByEmail(
     admin.password_hash,
   );
   if (!isPasswordValid) {
-    await auditLoginFailed("EMAIL", "WRONG_PASSWORD", admin, payload.email, meta);
+    await auditLoginFailed(
+      "EMAIL",
+      "WRONG_PASSWORD",
+      admin,
+      payload.email,
+      meta,
+    );
     throw new AppError(401, "Invalid email or password");
   }
 
   if (!admin.is_verified) {
-    await auditLoginBlocked("EMAIL", "ACCOUNT_PENDING_APPROVAL", admin, true, meta);
+    await auditLoginBlocked(
+      "EMAIL",
+      "ACCOUNT_PENDING_APPROVAL",
+      admin,
+      true,
+      meta,
+    );
     throw new AppError(
       403,
       "Your account is pending approval from a super admin",
@@ -251,7 +269,13 @@ export async function loginByPhoneNumber(
     );
   }
   if (!admin.is_active) {
-    await auditLoginBlocked("PHONE_OTP", "ACCOUNT_DEACTIVATED", admin, false, meta);
+    await auditLoginBlocked(
+      "PHONE_OTP",
+      "ACCOUNT_DEACTIVATED",
+      admin,
+      false,
+      meta,
+    );
     throw new AppError(
       403,
       "Your account has been deactivated",
@@ -451,7 +475,7 @@ export async function refreshTokens(
   }
 
   const admin = await AuthRepository.findAdminByIdRepo(outcome.userId!);
-  if (!admin || !admin.is_active) {
+  if (!admin?.is_active) {
     throw new AppError(401, "Account no longer active");
   }
 

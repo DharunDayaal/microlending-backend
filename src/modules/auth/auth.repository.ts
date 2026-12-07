@@ -1,9 +1,6 @@
-import { PoolClient } from "pg";
+import type { PoolClient } from "pg";
 import { getPool } from "../../config/database";
-import {
-  AdminUser,
-  CreateAdminPayload,
-} from "./auth.types";
+import type { AdminUser, CreateAdminPayload } from "./auth.types";
 
 export async function createAdminRepo(
   client: PoolClient,

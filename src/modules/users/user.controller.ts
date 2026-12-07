@@ -1,9 +1,9 @@
 import type { Request, Response, NextFunction } from "express";
 import {
-  CreateUserSchema,
-  CustomerSubListQuery,
+  type CreateUserSchema,
+  type CustomerSubListQuery,
   updateUserSchema,
-  WeekdayUsersQuery,
+  type WeekdayUsersQuery,
 } from "./user.schema";
 import * as UserService from "./user.service";
 import { AppError } from "../../shared/errors/AppError";

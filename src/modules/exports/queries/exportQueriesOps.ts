@@ -64,8 +64,10 @@ export const dueThisWeek: ExportDefinition = {
     const scoped = loanScopeSql(scope, values);
     let outer = "";
     if (cursor) {
-      const d = param(values, cursor.d), c = param(values, cursor.c);
-      const n = param(values, cursor.n), id = param(values, cursor.id);
+      const d = param(values, cursor.d),
+        c = param(values, cursor.c);
+      const n = param(values, cursor.n),
+        id = param(values, cursor.id);
       outer = `WHERE (x.due_date, x.city_key, x.name_key, x.rid) > (${d}::date, ${c}, ${n}, ${id}::uuid)`;
     }
     const lim = param(values, size);
@@ -99,7 +101,10 @@ export const dueThisWeek: ExportDefinition = {
     return {
       rows,
       next: nextCursor(rows, size, (l) => ({
-        d: String(l.cursor_d), c: String(l.city_key), n: String(l.name_key), id: String(l.rid),
+        d: String(l.cursor_d),
+        c: String(l.city_key),
+        n: String(l.name_key),
+        id: String(l.rid),
       })),
     };
   },
@@ -126,17 +131,23 @@ const customerList: ExportDefinition = {
   async count(scope, f) {
     const values: unknown[] = [];
     let where = custScopeSql(scope, values);
-    if (opt(f, "payment_day")) where += ` AND u.preferred_payment_day::text = ${param(values, f.payment_day)}`;
-    const r = await getPool().query(`SELECT COUNT(*)::int AS n FROM customers u WHERE TRUE ${where}`, values);
+    if (opt(f, "payment_day"))
+      where += ` AND u.preferred_payment_day::text = ${param(values, f.payment_day)}`;
+    const r = await getPool().query(
+      `SELECT COUNT(*)::int AS n FROM customers u WHERE TRUE ${where}`,
+      values,
+    );
     return r.rows[0].n as number;
   },
 
   async fetch(scope, f, cursor, size) {
     const values: unknown[] = [];
     let where = custScopeSql(scope, values);
-    if (opt(f, "payment_day")) where += ` AND u.preferred_payment_day::text = ${param(values, f.payment_day)}`;
+    if (opt(f, "payment_day"))
+      where += ` AND u.preferred_payment_day::text = ${param(values, f.payment_day)}`;
     if (cursor) {
-      const n = param(values, cursor.n), id = param(values, cursor.id);
+      const n = param(values, cursor.n),
+        id = param(values, cursor.id);
       where += ` AND (u.customer_name, u.id) > (${n}, ${id}::uuid)`;
     }
     const lim = param(values, size);
@@ -164,18 +175,31 @@ const customerList: ExportDefinition = {
       values,
     );
     const rows = r.rows as Record<string, unknown>[];
-    return { rows, next: nextCursor(rows, size, (l) => ({ n: String(l.customer_name), id: String(l.id) })) };
+    return {
+      rows,
+      next: nextCursor(rows, size, (l) => ({
+        n: String(l.customer_name),
+        id: String(l.id),
+      })),
+    };
   },
 };
 
 // ---------------------------------------------------------------------------
 // Loans register: every loan, newest first. Interest = total payable - principal.
 // ---------------------------------------------------------------------------
-function registerWhere(scope: Parameters<typeof loanScopeSql>[0], f: ExportFilters, values: unknown[]) {
+function registerWhere(
+  scope: Parameters<typeof loanScopeSql>[0],
+  f: ExportFilters,
+  values: unknown[],
+) {
   let where = loanScopeSql(scope, values);
-  if (opt(f, "status")) where += ` AND l.status::text = ${param(values, f.status)}`;
-  if (opt(f, "issued_from")) where += ` AND ${istDay("l.issued_at")} >= ${param(values, f.issued_from)}::date`;
-  if (opt(f, "issued_to")) where += ` AND ${istDay("l.issued_at")} <= ${param(values, f.issued_to)}::date`;
+  if (opt(f, "status"))
+    where += ` AND l.status::text = ${param(values, f.status)}`;
+  if (opt(f, "issued_from"))
+    where += ` AND ${istDay("l.issued_at")} >= ${param(values, f.issued_from)}::date`;
+  if (opt(f, "issued_to"))
+    where += ` AND ${istDay("l.issued_at")} <= ${param(values, f.issued_to)}::date`;
   return where;
 }
 
@@ -192,9 +216,19 @@ const loansRegister: ExportDefinition = {
     { header: "Principal (Rs)", key: "nominal_amount", width: 14, kind: "int" },
     { header: "Fee (Rs)", key: "upfront_fee", width: 10, kind: "int" },
     { header: "Interest (Rs)", key: "interest", width: 13, kind: "int" },
-    { header: "Total payable (Rs)", key: "total_payable_amount", width: 18, kind: "int" },
+    {
+      header: "Total payable (Rs)",
+      key: "total_payable_amount",
+      width: 18,
+      kind: "int",
+    },
     { header: "Weeks", key: "total_weeks", width: 7, kind: "int" },
-    { header: "Weekly (Rs)", key: "weekly_payable_amount", width: 12, kind: "int" },
+    {
+      header: "Weekly (Rs)",
+      key: "weekly_payable_amount",
+      width: 12,
+      kind: "int",
+    },
     { header: "Paid (Rs)", key: "paid", width: 11, kind: "int" },
     { header: "Outstanding (Rs)", key: "outstanding", width: 16, kind: "int" },
     { header: "Added by", key: "added_by", width: 20 },
@@ -217,7 +251,8 @@ const loansRegister: ExportDefinition = {
     const values: unknown[] = [];
     let where = registerWhere(scope, f, values);
     if (cursor) {
-      const t = param(values, cursor.ts), id = param(values, cursor.id);
+      const t = param(values, cursor.ts),
+        id = param(values, cursor.id);
       where += ` AND (l.issued_at, l.id) < (${t}::timestamptz, ${id}::uuid)`;
     }
     const lim = param(values, size);
@@ -247,7 +282,13 @@ const loansRegister: ExportDefinition = {
       values,
     );
     const rows = r.rows as Record<string, unknown>[];
-    return { rows, next: nextCursor(rows, size, (l) => ({ ts: String(l.cursor_ts), id: String(l.id) })) };
+    return {
+      rows,
+      next: nextCursor(rows, size, (l) => ({
+        ts: String(l.cursor_ts),
+        id: String(l.id),
+      })),
+    };
   },
 };
 
@@ -256,7 +297,11 @@ const loansRegister: ExportDefinition = {
 // inside the range (by closing day, IST), with what was collected and how long
 // they ran.
 // ---------------------------------------------------------------------------
-function closedWhere(scope: Parameters<typeof loanScopeSql>[0], f: ExportFilters, values: unknown[]) {
+function closedWhere(
+  scope: Parameters<typeof loanScopeSql>[0],
+  f: ExportFilters,
+  values: unknown[],
+) {
   let where = loanScopeSql(scope, values);
   where += opt(f, "status")
     ? ` AND l.status::text = ${param(values, f.status)}`
@@ -277,7 +322,12 @@ const closedLoans: ExportDefinition = {
     { header: "Closed", key: "closed_date", width: 13, kind: "date" },
     { header: "Days ran", key: "days_ran", width: 10, kind: "int" },
     { header: "Principal (Rs)", key: "nominal_amount", width: 14, kind: "int" },
-    { header: "Total payable (Rs)", key: "total_payable_amount", width: 18, kind: "int" },
+    {
+      header: "Total payable (Rs)",
+      key: "total_payable_amount",
+      width: 18,
+      kind: "int",
+    },
     { header: "Collected (Rs)", key: "collected", width: 14, kind: "int" },
     { header: "Shortfall (Rs)", key: "shortfall", width: 14, kind: "int" },
     { header: "Added by", key: "added_by", width: 20 },
@@ -298,7 +348,8 @@ const closedLoans: ExportDefinition = {
     const values: unknown[] = [];
     let where = closedWhere(scope, f, values);
     if (cursor) {
-      const t = param(values, cursor.ts), id = param(values, cursor.id);
+      const t = param(values, cursor.ts),
+        id = param(values, cursor.id);
       where += ` AND (l.closed_at, l.id) > (${t}::timestamptz, ${id}::uuid)`;
     }
     const lim = param(values, size);
@@ -326,7 +377,13 @@ const closedLoans: ExportDefinition = {
       values,
     );
     const rows = r.rows as Record<string, unknown>[];
-    return { rows, next: nextCursor(rows, size, (l) => ({ ts: String(l.cursor_ts), id: String(l.id) })) };
+    return {
+      rows,
+      next: nextCursor(rows, size, (l) => ({
+        ts: String(l.cursor_ts),
+        id: String(l.id),
+      })),
+    };
   },
 };
 
@@ -365,7 +422,8 @@ const newCustomers: ExportDefinition = {
     const values: unknown[] = [req(f, "from"), req(f, "to")];
     let where = `${NEW_RANGE} ${custScopeSql(scope, values)}`;
     if (cursor) {
-      const t = param(values, cursor.ts), id = param(values, cursor.id);
+      const t = param(values, cursor.ts),
+        id = param(values, cursor.id);
       where += ` AND (u.created_at, u.id) > (${t}::timestamptz, ${id}::uuid)`;
     }
     const lim = param(values, size);
@@ -387,7 +445,13 @@ const newCustomers: ExportDefinition = {
       values,
     );
     const rows = r.rows as Record<string, unknown>[];
-    return { rows, next: nextCursor(rows, size, (l) => ({ ts: String(l.cursor_ts), id: String(l.id) })) };
+    return {
+      rows,
+      next: nextCursor(rows, size, (l) => ({
+        ts: String(l.cursor_ts),
+        id: String(l.id),
+      })),
+    };
   },
 };
 

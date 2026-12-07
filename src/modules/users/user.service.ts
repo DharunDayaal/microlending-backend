@@ -12,18 +12,18 @@ import {
   findCustomerForUpdateRepo,
   findActiveAdminRepo,
 } from "./user.repository";
-import { CreateUserSchema } from "./user.schema";
-import { RequestingUser } from "../auth/auth.types";
-import { Loan } from "../loans/loan.types";
-import {
+import type { CreateUserSchema } from "./user.schema";
+import type { RequestingUser } from "../auth/auth.types";
+import type { Loan } from "../loans/loan.types";
+import type {
   GetUsersOnWeekdayPayload,
   UpdateUserPayload,
   User,
 } from "./user.types";
 import { withTransaction } from "../../config/database";
 import {
-  PageParams,
-  PaginationMetadata,
+  type PageParams,
+  type PaginationMetadata,
   pageFromExtraRow,
   pageOffset,
 } from "../../shared/utils/pagination";

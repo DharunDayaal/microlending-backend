@@ -22,13 +22,18 @@ function versionFromHeader(value: string | undefined): number | undefined {
   if (value === undefined) return undefined;
   const version = Number(value.replace(/^W\//, "").replace(/"/g, "").trim());
   if (!Number.isInteger(version) || version < 1) {
-    throw new AppError(400, "If-Match must be a settings version, e.g. \"7\"");
+    throw new AppError(400, 'If-Match must be a settings version, e.g. "7"');
   }
   return version;
 }
 
 /** Sends the settings with an ETag; answers 304 when the app already has this version. */
-function sendSettings(req: Request, res: Response, settings: AppSettings, message: string) {
+function sendSettings(
+  req: Request,
+  res: Response,
+  settings: AppSettings,
+  message: string,
+) {
   const etag = `"${settings.version}"`;
   res.setHeader("ETag", etag);
   res.setHeader("Cache-Control", "no-cache"); // may be cached, but revalidate each time
@@ -40,7 +45,12 @@ function sendSettings(req: Request, res: Response, settings: AppSettings, messag
 }
 
 export const getSettings = wrap(async (req, res) => {
-  sendSettings(req, res, await Service.getSettings(), "Settings fetched successfully");
+  sendSettings(
+    req,
+    res,
+    await Service.getSettings(),
+    "Settings fetched successfully",
+  );
 });
 
 export const getPublicSettings = wrap(async (_req, res) => {

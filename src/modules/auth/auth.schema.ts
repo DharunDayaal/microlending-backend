@@ -14,21 +14,13 @@ export const registerSchema = z.object({
 
 export const requestOtpSchema = z.object({
   phone_number: z.string().min(6),
-  purpose: z.enum([
-    "LOGIN",
-    "RESET_PASSWORD",
-    "VERIFY_PHONE_NUMBER",
-  ]),
+  purpose: z.enum(["LOGIN", "RESET_PASSWORD", "VERIFY_PHONE_NUMBER"]),
 });
 
 export const verifyOtpSchema = z.object({
   phone_number: z.string().min(6),
   otp_code: z.string().length(6),
-  purpose: z.enum([
-    "LOGIN",
-    "RESET_PASSWORD",
-    "VERIFY_PHONE_NUMBER",
-  ]),
+  purpose: z.enum(["LOGIN", "RESET_PASSWORD", "VERIFY_PHONE_NUMBER"]),
 });
 
 export const loginByEmailSchema = z.object({
@@ -39,11 +31,7 @@ export const loginByEmailSchema = z.object({
 export const loginByPhoneSchema = z.object({
   phone_number: z.string().min(6),
   otp_code: z.string().length(6),
-  purpose: z.enum([
-    "LOGIN",
-    "RESET_PASSWORD",
-    "VERIFY_PHONE_NUMBER",
-  ]),
+  purpose: z.enum(["LOGIN", "RESET_PASSWORD", "VERIFY_PHONE_NUMBER"]),
 });
 
 export const resetPasswordSchema = z

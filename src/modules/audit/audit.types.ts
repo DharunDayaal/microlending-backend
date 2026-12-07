@@ -1,8 +1,4 @@
-import type {
-  AuditAction,
-  AuditEntity,
-  AuditModule,
-} from "./audit.actions";
+import type { AuditAction, AuditEntity, AuditModule } from "./audit.actions";
 
 /** What every module passes to recordAudit(). */
 export interface AuditEntry {
@@ -42,10 +38,11 @@ export interface AuditLogRow {
   meta: Record<string, unknown> | null;
 }
 
-export interface AuditLogItem extends Omit<
-  AuditLogRow,
-  "actor_id" | "actor_name" | "actor_role" | "target_id" | "target_name"
-> {
+export interface AuditLogItem
+  extends Omit<
+    AuditLogRow,
+    "actor_id" | "actor_name" | "actor_role" | "target_id" | "target_name"
+  > {
   actor: { id: string | null; name: string | null; role: string | null } | null;
   target: { id: string; name: string | null } | null;
   /** keys whose value differs between old_value and new_value */

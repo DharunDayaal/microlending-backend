@@ -37,7 +37,13 @@ function mondayOf(date: string): string {
 }
 
 const WEEKDAY_NAMES = [
-  "SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY",
+  "SUNDAY",
+  "MONDAY",
+  "TUESDAY",
+  "WEDNESDAY",
+  "THURSDAY",
+  "FRIDAY",
+  "SATURDAY",
 ];
 
 function requireAdmin(user: RequestingUser): void {
@@ -89,7 +95,8 @@ function metric(
   const p = previous ?? 0;
   const change = round1(c - p);
   // for rates the change is in percentage points, for amounts a % of previous
-  const changePct = unit === "%" ? null : p > 0 ? round1(((c - p) / p) * 100) : null;
+  const changePct =
+    unit === "%" ? null : p > 0 ? round1(((c - p) / p) * 100) : null;
   const direction = change > 0 ? "up" : change < 0 ? "down" : "flat";
   const good =
     direction === "flat" ? null : (direction === "up") === higherIsBetter;
@@ -124,12 +131,36 @@ export async function getKpiCompare(user: RequestingUser, q: CompareQuery) {
     days: length,
     metrics: [
       metric("collected", "Collected", "INR", cur.collected, prev.collected),
-      metric("collection_rate", "Collection rate", "%", cur.collection_rate_pct, prev.collection_rate_pct),
+      metric(
+        "collection_rate",
+        "Collection rate",
+        "%",
+        cur.collection_rate_pct,
+        prev.collection_rate_pct,
+      ),
       metric("disbursed", "Disbursed", "INR", cur.disbursed, prev.disbursed),
-      metric("loans_issued", "Loans issued", "count", cur.loans_issued, prev.loans_issued),
-      metric("interest_earned", "Interest earned", "INR", cur.interest_earned, prev.interest_earned),
+      metric(
+        "loans_issued",
+        "Loans issued",
+        "count",
+        cur.loans_issued,
+        prev.loans_issued,
+      ),
+      metric(
+        "interest_earned",
+        "Interest earned",
+        "INR",
+        cur.interest_earned,
+        prev.interest_earned,
+      ),
       metric("fees", "Upfront fees", "INR", cur.fees, prev.fees),
-      metric("new_customers", "New customers", "count", cur.new_customers, prev.new_customers),
+      metric(
+        "new_customers",
+        "New customers",
+        "count",
+        cur.new_customers,
+        prev.new_customers,
+      ),
     ],
   };
 }
@@ -264,25 +295,33 @@ export async function getInsights(user: RequestingUser, q: InsightsQuery) {
 
   const wantEmployees = user.role !== "USER" && !q.employee_id;
 
-  const [overview, thisWeek, lastWeek, aging, maturing, risk, weekdays, employees] =
-    await Promise.all([
-      Repo.getOverviewRepo(scope),
-      Repo.getCollectionsTrendRepo(scope, weekStart, today, "month"),
-      Repo.getCollectionsTrendRepo(scope, prevStart, prevEnd, "month"),
-      Repo.getAgingRepo(scope),
-      Repo.getMaturingLoansRepo(scope, 7, 1, 100),
-      Repo.getCustomerRiskRepo(scope, 1, 10),
-      Repo.getCollectionsByWeekdayRepo(scope, last30From, today),
-      wantEmployees
-        ? Repo.getEmployeePerformanceRepo(
-            { owningAdminId: scope.owningAdminId },
-            last30From,
-            today,
-            1,
-            50,
-          )
-        : Promise.resolve({ rows: [], total: 0 }),
-    ]);
+  const [
+    overview,
+    thisWeek,
+    lastWeek,
+    aging,
+    maturing,
+    risk,
+    weekdays,
+    employees,
+  ] = await Promise.all([
+    Repo.getOverviewRepo(scope),
+    Repo.getCollectionsTrendRepo(scope, weekStart, today, "month"),
+    Repo.getCollectionsTrendRepo(scope, prevStart, prevEnd, "month"),
+    Repo.getAgingRepo(scope),
+    Repo.getMaturingLoansRepo(scope, 7, 1, 100),
+    Repo.getCustomerRiskRepo(scope, 1, 10),
+    Repo.getCollectionsByWeekdayRepo(scope, last30From, today),
+    wantEmployees
+      ? Repo.getEmployeePerformanceRepo(
+          { owningAdminId: scope.owningAdminId },
+          last30From,
+          today,
+          1,
+          50,
+        )
+      : Promise.resolve({ rows: [], total: 0 }),
+  ]);
 
   const out: Insight[] = [];
   const t = overview.totals;
@@ -296,8 +335,17 @@ export async function getInsights(user: RequestingUser, q: InsightsQuery) {
   if (rate !== null) {
     const prevRate = pct(prevCollected, prevTarget);
     const delta =
-      prevRate === null ? "" : ` (${rate >= prevRate ? "+" : ""}${round1(rate - prevRate)} pts vs last week)`;
-    const severity: Severity = rate < 60 ? "critical" : rate < 80 ? "warning" : rate >= 100 ? "positive" : "info";
+      prevRate === null
+        ? ""
+        : ` (${rate >= prevRate ? "+" : ""}${round1(rate - prevRate)} pts vs last week)`;
+    const severity: Severity =
+      rate < 60
+        ? "critical"
+        : rate < 80
+          ? "warning"
+          : rate >= 100
+            ? "positive"
+            : "info";
     out.push({
       id: "collection_pace",
       severity,
@@ -326,7 +374,9 @@ export async function getInsights(user: RequestingUser, q: InsightsQuery) {
 
   // 3. deep arrears
   const totalOut = aging.reduce((s, r) => s + r.outstanding, 0);
-  const deep = aging.filter((r) => r.bucket === "30+").reduce((s, r) => s + r.outstanding, 0);
+  const deep = aging
+    .filter((r) => r.bucket === "30+")
+    .reduce((s, r) => s + r.outstanding, 0);
   const deepPct = pct(deep, totalOut);
   if (deepPct !== null && deepPct >= 10) {
     out.push({
@@ -341,7 +391,10 @@ export async function getInsights(user: RequestingUser, q: InsightsQuery) {
 
   // 4. loans maturing in the next 7 days
   if (maturing.total > 0) {
-    const listed = maturing.rows.reduce((s, r) => s + Number(r.outstanding ?? 0), 0);
+    const listed = maturing.rows.reduce(
+      (s, r) => s + Number(r.outstanding ?? 0),
+      0,
+    );
     const complete = maturing.rows.length === maturing.total;
     out.push({
       id: "maturing_soon",
@@ -351,7 +404,11 @@ export async function getInsights(user: RequestingUser, q: InsightsQuery) {
         ? `${inr(listed)} is still to be collected before they close.`
         : "Plan the final collections before they reach maturity.",
       metric: { label: "Maturing loans", value: maturing.total, unit: "count" },
-      action: { label: "View loans", screen: "maturing_loans", params: { days: 7 } },
+      action: {
+        label: "View loans",
+        screen: "maturing_loans",
+        params: { days: 7 },
+      },
     });
   }
 
@@ -377,13 +434,23 @@ export async function getInsights(user: RequestingUser, q: InsightsQuery) {
         id: String(r.employee_id),
         name: String(r.name),
         loans: Number(r.active_loans ?? 0) + Number(r.overdue_loans ?? 0),
-        rate: pct(Number(r.on_schedule_collected ?? 0), Number(r.expected_to_date ?? 0)),
+        rate: pct(
+          Number(r.on_schedule_collected ?? 0),
+          Number(r.expected_to_date ?? 0),
+        ),
       }))
       .filter((e) => e.rate !== null && e.loans >= 3) as {
-        id: string; name: string; loans: number; rate: number;
-      }[];
-    const weak = [...ranked].filter((e) => e.rate < 60).sort((a, b) => a.rate - b.rate)[0];
-    const strong = [...ranked].filter((e) => e.rate >= 90).sort((a, b) => b.rate - a.rate)[0];
+      id: string;
+      name: string;
+      loans: number;
+      rate: number;
+    }[];
+    const weak = [...ranked]
+      .filter((e) => e.rate < 60)
+      .sort((a, b) => a.rate - b.rate)[0];
+    const strong = [...ranked]
+      .filter((e) => e.rate >= 90)
+      .sort((a, b) => b.rate - a.rate)[0];
     if (weak) {
       out.push({
         id: "weak_employee",
@@ -391,7 +458,11 @@ export async function getInsights(user: RequestingUser, q: InsightsQuery) {
         title: `${weak.name} is collecting ${weak.rate}% of schedule`,
         detail: `Across ${weak.loans} live loans over the last 30 days. Worth a check-in.`,
         metric: { label: "Collection rate", value: weak.rate, unit: "%" },
-        action: { label: "Open employee", screen: "employee_detail", params: { employee_id: weak.id } },
+        action: {
+          label: "Open employee",
+          screen: "employee_detail",
+          params: { employee_id: weak.id },
+        },
       });
     }
     if (strong) {
@@ -401,13 +472,19 @@ export async function getInsights(user: RequestingUser, q: InsightsQuery) {
         title: `${strong.name} leads at ${strong.rate}% of schedule`,
         detail: `Best collection rate in the team over the last 30 days.`,
         metric: { label: "Collection rate", value: strong.rate, unit: "%" },
-        action: { label: "Open employee", screen: "employee_detail", params: { employee_id: strong.id } },
+        action: {
+          label: "Open employee",
+          screen: "employee_detail",
+          params: { employee_id: strong.id },
+        },
       });
     }
   }
 
   // 7. strongest collection day (last 30 days)
-  const bestDay = [...weekdays].filter((d) => d.collected > 0).sort((a, b) => b.collected - a.collected)[0];
+  const bestDay = [...weekdays]
+    .filter((d) => d.collected > 0)
+    .sort((a, b) => b.collected - a.collected)[0];
   if (bestDay) {
     out.push({
       id: "best_weekday",

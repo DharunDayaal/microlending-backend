@@ -1,4 +1,4 @@
-import { UserRole } from "./auth.types";
+import type { UserRole } from "./auth.types";
 
 export type RBACRule = {
   method: "POST" | "GET" | "PATCH" | "DELETE";
@@ -200,7 +200,6 @@ const profileRbacRules: RBACRule[] = [
   { method: "GET", path: "/api/admins", roles: [...SUPER] },
   { method: "PATCH", path: "/api/admins/:id/verification", roles: [...SUPER] },
   { method: "PATCH", path: "/api/admins/:id/active", roles: [...SUPER] },
-
 ];
 
 const settingsRbacRules: RBACRule[] = [

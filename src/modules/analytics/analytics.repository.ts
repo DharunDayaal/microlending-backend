@@ -131,6 +131,21 @@ function dueCte(fromIdx: number, toIdx: number): string {
     )`;
 }
 
+// Numeric columns shared by the employee and admin performance queries.
+export type PerformanceRow = Record<string, unknown> & {
+  active_loans: number;
+  overdue_loans: number;
+  outstanding: number;
+  par_amount: number;
+  on_schedule_collected: number;
+  expected_to_date: number;
+};
+
+// Row type of a repo function that already declares its return shape.
+type Result<F extends (...args: never[]) => unknown> = NonNullable<
+  Awaited<ReturnType<F>>
+>;
+
 async function rows<T = Record<string, unknown>>(
   sql: string,
   values: unknown[],
@@ -579,7 +594,7 @@ export async function getMaturingLoansRepo(
   const lIdx = values.length - 1;
   const oIdx = values.length;
 
-  const result = await rows<Record<string, unknown> & { total: number }>(
+  const result = await rows<PerformanceRow & { total: number }>(
     `
     WITH ${b}
     SELECT id AS loan_id, customer_id, customer_name, phone_number,
@@ -664,8 +679,8 @@ export async function getPaymentBehaviourRepo(
           BETWEEN $${v2.length - 1}::date AND LEAST($${v2.length}::date, ${TODAY})`;
 
   const [t, o] = await Promise.all([
-    rows<any>(timingSql, v1),
-    rows<any>(outcomesSql, v2),
+    rows<Result<typeof getPaymentBehaviourRepo>["timing"]>(timingSql, v1),
+    rows<Result<typeof getPaymentBehaviourRepo>["outcomes"]>(outcomesSql, v2),
   ]);
   return { timing: t[0], outcomes: o[0] };
 }
@@ -740,7 +755,7 @@ export async function getRepeatBorrowersRepo(scope: Scope): Promise<{
 }> {
   const values: unknown[] = [];
   const b = base(scope, values);
-  const result = await rows<any>(
+  const result = await rows<Result<typeof getRepeatBorrowersRepo>>(
     `
     WITH ${b},
     per AS (
@@ -858,7 +873,7 @@ export async function findEmployeeRepo(id: string): Promise<{
   name: string | null;
   admin_id: string | null;
 } | null> {
-  const r = await rows<any>(
+  const r = await rows<Result<typeof findEmployeeRepo>>(
     `SELECT e.id, ${USER_NAME("e")} AS name, e.admin_id
      FROM users e WHERE e.id = $1 AND e.role = 'USER'`,
     [id],
@@ -872,7 +887,7 @@ export async function getEmployeePerformanceRepo(
   to: string,
   page: number,
   limit: number,
-): Promise<{ rows: Record<string, unknown>[]; total: number }> {
+): Promise<{ rows: PerformanceRow[]; total: number }> {
   const values: unknown[] = [];
   const b = base({ owningAdminId: scope.owningAdminId }, values);
   let empFilter = "";
@@ -887,7 +902,7 @@ export async function getEmployeePerformanceRepo(
   const lIdx = values.length - 1;
   const oIdx = values.length;
 
-  const result = await rows<Record<string, unknown> & { total: number }>(
+  const result = await rows<PerformanceRow & { total: number }>(
     `
     WITH ${b},
     emp AS (
@@ -952,7 +967,7 @@ export async function getPlatformCountsRepo(): Promise<{
   employees: number;
   super_admins: number;
 }> {
-  const r = await rows<any>(
+  const r = await rows<Result<typeof getPlatformCountsRepo>>(
     `SELECT COUNT(*) FILTER (WHERE role = 'ADMIN')::int AS admins,
             COUNT(*) FILTER (WHERE role = 'USER')::int AS employees,
             COUNT(*) FILTER (WHERE role = 'SUPER_ADMIN')::int AS super_admins
@@ -968,14 +983,14 @@ export async function getAdminsPerformanceRepo(
   to: string,
   limit: number,
   offset: number,
-): Promise<Record<string, unknown>[]> {
+): Promise<PerformanceRow[]> {
   const values: unknown[] = [];
   const b = base({}, values);
   values.push(from, to);
   const f = values.length - 1;
   const t = values.length;
   values.push(limit + 1, offset);
-  return rows(
+  return rows<PerformanceRow>(
     `
     WITH ${b},
     adm AS (
@@ -1100,12 +1115,17 @@ export async function getRiskConcentrationRepo(
   limit: number,
   offset: number,
 ): Promise<{
-  by_admin: Record<string, unknown>[];
-  top_exposures: Record<string, unknown>[];
+  by_admin: (Record<string, unknown> & {
+    outstanding: number;
+    par_amount: number;
+  })[];
+  top_exposures: (Record<string, unknown> & { outstanding: number })[];
 }> {
   const v1: unknown[] = [];
   const b1 = base({}, v1);
-  const byAdmin = await rows(
+  const byAdmin = await rows<
+    Record<string, unknown> & { outstanding: number; par_amount: number }
+  >(
     `
     WITH ${b1}
     SELECT g.admin_id,
@@ -1129,7 +1149,7 @@ export async function getRiskConcentrationRepo(
   const v2: unknown[] = [];
   const b2 = base({}, v2);
   v2.push(limit + 1, offset);
-  const top = await rows(
+  const top = await rows<Record<string, unknown> & { outstanding: number }>(
     `
     WITH ${b2}
     SELECT lc.id AS loan_id, lc.customer_id, lc.customer_name,

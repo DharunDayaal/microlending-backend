@@ -1,8 +1,11 @@
 import jwt from "jsonwebtoken";
-import crypto from "crypto";
-import { JWT_ACCESS_EXPIRY, JWT_REFRESH_EXPIRY_DAYS } from "../../shared/constants";
+import crypto from "node:crypto";
+import {
+  JWT_ACCESS_EXPIRY,
+  JWT_REFRESH_EXPIRY_DAYS,
+} from "../../shared/constants";
 import { JWT_ACCESS_SECRET, JWT_REFRESH_SECRET } from "../../config/env";
-import { AccessTokenPayload } from "./auth.types";
+import type { AccessTokenPayload } from "./auth.types";
 
 if (!JWT_ACCESS_SECRET || !JWT_REFRESH_SECRET) {
   throw new Error("JWT secrets must be set");

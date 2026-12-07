@@ -17,14 +17,27 @@ userRouter.post(
   UserController.createUser,
 );
 userRouter.get("/today-summary", UserController.getTodayDashboardSummary);
-userRouter.get("/weekday", validateQuery(weekdayUsersQuerySchema), UserController.getUsersOnWeekday);
-userRouter.get("/list", validateQuery(listUsersQuerySchema), UserController.listUsers);
-userRouter.get("/:id", UserController.getUserById);
-userRouter.patch(
-  "/update/:userId",
-  UserController.updateUser,
+userRouter.get(
+  "/weekday",
+  validateQuery(weekdayUsersQuerySchema),
+  UserController.getUsersOnWeekday,
 );
-userRouter.get("/referrals/:userId", validateQuery(customerSubListQuerySchema), UserController.getUserReferrals);
-userRouter.get("/loans/:userId", validateQuery(customerSubListQuerySchema), UserController.getUserLoans);
+userRouter.get(
+  "/list",
+  validateQuery(listUsersQuerySchema),
+  UserController.listUsers,
+);
+userRouter.get("/:id", UserController.getUserById);
+userRouter.patch("/update/:userId", UserController.updateUser);
+userRouter.get(
+  "/referrals/:userId",
+  validateQuery(customerSubListQuerySchema),
+  UserController.getUserReferrals,
+);
+userRouter.get(
+  "/loans/:userId",
+  validateQuery(customerSubListQuerySchema),
+  UserController.getUserLoans,
+);
 
 export default userRouter;

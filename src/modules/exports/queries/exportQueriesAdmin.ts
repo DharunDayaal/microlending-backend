@@ -1,7 +1,11 @@
 // Admin and owner exports: audit log, employee performance, team summary.
 // Registered in exportQueries.ts.
 import { getPool } from "../../../config/database";
-import type { ExportDefinition, ExportFilters, ExportScope } from "../export.types";
+import type {
+  ExportDefinition,
+  ExportFilters,
+  ExportScope,
+} from "../export.types";
 import { NAME, TODAY, TZ, istDay, nextCursor, param, req } from "./exportSql";
 
 const opt = (f: ExportFilters, k: string) => f[k] || undefined;
@@ -9,14 +13,22 @@ const opt = (f: ExportFilters, k: string) => f[k] || undefined;
 // ---------------------------------------------------------------------------
 // Audit log: the list as filtered on screen, newest first, with old and new values
 // ---------------------------------------------------------------------------
-function auditWhere(scope: ExportScope, f: ExportFilters, values: unknown[]): string {
+function auditWhere(
+  scope: ExportScope,
+  f: ExportFilters,
+  values: unknown[],
+): string {
   let where = "TRUE";
-  if (scope.owningAdminId) where += ` AND l.owning_admin_id = ${param(values, scope.owningAdminId)}`;
+  if (scope.owningAdminId)
+    where += ` AND l.owning_admin_id = ${param(values, scope.owningAdminId)}`;
   if (opt(f, "module")) where += ` AND l.module = ${param(values, f.module)}`;
   if (opt(f, "action")) where += ` AND l.action = ${param(values, f.action)}`;
-  if (opt(f, "actor_id")) where += ` AND l.actor_id = ${param(values, f.actor_id)}::uuid`;
-  if (opt(f, "entity_type")) where += ` AND l.entity_type = ${param(values, f.entity_type)}`;
-  if (opt(f, "entity_id")) where += ` AND l.entity_id = ${param(values, f.entity_id)}::uuid`;
+  if (opt(f, "actor_id"))
+    where += ` AND l.actor_id = ${param(values, f.actor_id)}::uuid`;
+  if (opt(f, "entity_type"))
+    where += ` AND l.entity_type = ${param(values, f.entity_type)}`;
+  if (opt(f, "entity_id"))
+    where += ` AND l.entity_id = ${param(values, f.entity_id)}::uuid`;
   if (opt(f, "from")) {
     where += ` AND l.created_at >= (${param(values, f.from)}::date)::timestamp AT TIME ZONE '${TZ}'`;
   }
@@ -45,12 +57,16 @@ const auditLog: ExportDefinition = {
     { header: "New value", key: "new_value", width: 40 },
     { header: "IP", key: "ip", width: 16 },
   ],
-  label: (f) => `audit_log${f.from ? `_${f.from}` : ""}${f.to ? `_to_${f.to}` : ""}`,
+  label: (f) =>
+    `audit_log${f.from ? `_${f.from}` : ""}${f.to ? `_to_${f.to}` : ""}`,
 
   async count(scope, f) {
     const values: unknown[] = [];
     const where = auditWhere(scope, f, values);
-    const r = await getPool().query(`SELECT COUNT(*)::int AS n FROM audit_logs l WHERE ${where}`, values);
+    const r = await getPool().query(
+      `SELECT COUNT(*)::int AS n FROM audit_logs l WHERE ${where}`,
+      values,
+    );
     return r.rows[0].n as number;
   },
 
@@ -58,7 +74,8 @@ const auditLog: ExportDefinition = {
     const values: unknown[] = [];
     let where = auditWhere(scope, f, values);
     if (cursor) {
-      const t = param(values, cursor.ts), id = param(values, cursor.id);
+      const t = param(values, cursor.ts),
+        id = param(values, cursor.id);
       where += ` AND (l.created_at, l.id) < (${t}::timestamptz, ${id}::uuid)`;
     }
     const lim = param(values, size);
@@ -81,7 +98,13 @@ const auditLog: ExportDefinition = {
       values,
     );
     const rows = r.rows as Record<string, unknown>[];
-    return { rows, next: nextCursor(rows, size, (l) => ({ ts: String(l.cursor_ts), id: String(l.id) })) };
+    return {
+      rows,
+      next: nextCursor(rows, size, (l) => ({
+        ts: String(l.cursor_ts),
+        id: String(l.id),
+      })),
+    };
   },
 };
 
@@ -105,7 +128,8 @@ const LOAN_FACTS = (ownerExpr: string) => `
       SELECT SUM(rt.total_collected) AS collected FROM repayment_tracks rt WHERE rt.loan_id = l.id
     ) t ON true`;
 
-const pct = (num: string, den: string) => `ROUND(100.0 * ${num} / NULLIF(${den}, 0), 1)::float8`;
+const pct = (num: string, den: string) =>
+  `ROUND(100.0 * ${num} / NULLIF(${den}, 0), 1)::float8`;
 
 // ---------------------------------------------------------------------------
 // Employee performance: one row per employee for a date range
@@ -114,10 +138,14 @@ const pct = (num: string, den: string) => `ROUND(100.0 * ${num} / NULLIF(${den},
 //  - Collection rate: collected / target (can pass 100 when old dues are paid)
 //  - On-schedule rate: the leaderboard's rate (collected vs expected by today, all loans)
 // ---------------------------------------------------------------------------
-async function employeeRows(scope: ExportScope, f: ExportFilters): Promise<Record<string, unknown>[]> {
+async function employeeRows(
+  scope: ExportScope,
+  f: ExportFilters,
+): Promise<Record<string, unknown>[]> {
   const values: unknown[] = [req(f, "from"), req(f, "to")];
   let empFilter = "";
-  if (scope.owningAdminId) empFilter = ` AND e.admin_id = ${param(values, scope.owningAdminId)}`;
+  if (scope.owningAdminId)
+    empFilter = ` AND e.admin_id = ${param(values, scope.owningAdminId)}`;
   const r = await getPool().query(
     `WITH emp AS (
        SELECT e.id, ${NAME("e")} AS name, e.admin_id
@@ -198,10 +226,25 @@ const employeePerformance: ExportDefinition = {
     { header: "Team admin", key: "team_admin", width: 22 },
     { header: "Collected (Rs)", key: "collected", width: 15, kind: "int" },
     { header: "Target (Rs)", key: "target", width: 13, kind: "int" },
-    { header: "Collection rate", key: "collection_rate", width: 15, kind: "pct" },
-    { header: "On-schedule rate", key: "on_schedule_rate", width: 16, kind: "pct" },
+    {
+      header: "Collection rate",
+      key: "collection_rate",
+      width: 15,
+      kind: "pct",
+    },
+    {
+      header: "On-schedule rate",
+      key: "on_schedule_rate",
+      width: 16,
+      kind: "pct",
+    },
     { header: "Overdue loans", key: "overdue_loans", width: 14, kind: "int" },
-    { header: "Overdue amount (Rs)", key: "overdue_amount", width: 19, kind: "int" },
+    {
+      header: "Overdue amount (Rs)",
+      key: "overdue_amount",
+      width: 19,
+      kind: "int",
+    },
     { header: "New customers", key: "new_customers", width: 14, kind: "int" },
     { header: "New loans", key: "new_loans", width: 11, kind: "int" },
     { header: "Active loans", key: "active_loans", width: 13, kind: "int" },
@@ -295,12 +338,37 @@ const teamSummary: ExportDefinition = {
     { header: "Customers", key: "customers", width: 11, kind: "int" },
     { header: "Active loans", key: "active_loans", width: 13, kind: "int" },
     { header: "Overdue loans", key: "overdue_loans", width: 14, kind: "int" },
-    { header: "Defaulted loans", key: "defaulted_loans", width: 15, kind: "int" },
-    { header: "Disbursed in range (Rs)", key: "disbursed", width: 22, kind: "int" },
-    { header: "Collected in range (Rs)", key: "collected", width: 22, kind: "int" },
+    {
+      header: "Defaulted loans",
+      key: "defaulted_loans",
+      width: 15,
+      kind: "int",
+    },
+    {
+      header: "Disbursed in range (Rs)",
+      key: "disbursed",
+      width: 22,
+      kind: "int",
+    },
+    {
+      header: "Collected in range (Rs)",
+      key: "collected",
+      width: 22,
+      kind: "int",
+    },
     { header: "Outstanding (Rs)", key: "outstanding", width: 17, kind: "int" },
-    { header: "Overdue amount (Rs)", key: "overdue_amount", width: 19, kind: "int" },
-    { header: "On-schedule rate", key: "on_schedule_rate", width: 16, kind: "pct" },
+    {
+      header: "Overdue amount (Rs)",
+      key: "overdue_amount",
+      width: 19,
+      kind: "int",
+    },
+    {
+      header: "On-schedule rate",
+      key: "on_schedule_rate",
+      width: 16,
+      kind: "pct",
+    },
   ],
   label: (f) => `team_summary_${req(f, "from")}_to_${req(f, "to")}`,
   async count(_scope, f) {

@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
-import z from "zod";
+import type z from "zod";
 import { failureResponse } from "../http/response";
 
 export function validateBody(schema: z.ZodType) {

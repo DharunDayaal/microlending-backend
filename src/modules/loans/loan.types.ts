@@ -1,4 +1,4 @@
-import { Week } from "../users/user.types";
+import type { Week } from "../users/user.types";
 
 export type Weekday = Week;
 

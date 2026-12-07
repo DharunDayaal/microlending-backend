@@ -201,7 +201,9 @@ export async function listMembersRepo(
   return response.rows as MemberRow[];
 }
 
-export async function countPendingMembersRepo(adminId: string): Promise<number> {
+export async function countPendingMembersRepo(
+  adminId: string,
+): Promise<number> {
   const response = await getPool().query(
     `SELECT COUNT(*)::int AS n FROM users
       WHERE admin_id = $1 AND is_verified = false`,

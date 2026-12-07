@@ -1,4 +1,3 @@
-
 import { faker } from "@faker-js/faker";
 import { getPool, closePool } from "../config/database";
 import { randomUUID } from "node:crypto";
@@ -91,9 +90,7 @@ interface AdminDefaults {
   default_total_months: number;
 }
 
-async function loadAdminDefaults(
-  pool = getPool(),
-): Promise<AdminDefaults> {
+async function loadAdminDefaults(pool = getPool()): Promise<AdminDefaults> {
   const result = await pool.query<AdminDefaults>(
     `
       SELECT
@@ -130,9 +127,7 @@ async function loadAdminDefaults(
 
 // ---------- wipe existing data for this admin ----------
 
-async function wipeAdminData(
-  pool = getPool(),
-): Promise<void> {
+async function wipeAdminData(pool = getPool()): Promise<void> {
   await pool.query(
     `
       DELETE FROM payments
@@ -157,15 +152,13 @@ async function wipeAdminData(
     [TARGET_ADMIN_ID],
   );
 
-  await pool.query(
-    `DELETE FROM loans WHERE owning_admin_id = $1`,
-    [TARGET_ADMIN_ID],
-  );
+  await pool.query(`DELETE FROM loans WHERE owning_admin_id = $1`, [
+    TARGET_ADMIN_ID,
+  ]);
 
-  await pool.query(
-    `DELETE FROM customers WHERE owning_admin_id = $1`,
-    [TARGET_ADMIN_ID],
-  );
+  await pool.query(`DELETE FROM customers WHERE owning_admin_id = $1`, [
+    TARGET_ADMIN_ID,
+  ]);
 
   console.log(
     `Wiped loans, customers, payments, and tracks for admin ${TARGET_ADMIN_ID}`,
@@ -181,9 +174,8 @@ interface SeedCustomer {
 async function seedCustomers(
   pool: ReturnType<typeof getPool>,
 ): Promise<SeedCustomer[]> {
-  const customerIds = Array.from(
-    { length: CUSTOMER_COUNT },
-    () => randomUUID(),
+  const customerIds = Array.from({ length: CUSTOMER_COUNT }, () =>
+    randomUUID(),
   );
 
   for (
@@ -191,10 +183,7 @@ async function seedCustomers(
     batchStart < CUSTOMER_COUNT;
     batchStart += CUSTOMER_BATCH_SIZE
   ) {
-    const batchEnd = Math.min(
-      batchStart + CUSTOMER_BATCH_SIZE,
-      CUSTOMER_COUNT,
-    );
+    const batchEnd = Math.min(batchStart + CUSTOMER_BATCH_SIZE, CUSTOMER_COUNT);
 
     const values: (string | null)[] = [];
     const placeholders: string[] = [];
@@ -205,9 +194,7 @@ async function seedCustomers(
 
       const referredBy =
         i > 0 && faker.number.int({ min: 1, max: 100 }) <= 10
-          ? customerIds[
-              faker.number.int({ min: 0, max: i - 1 })
-            ]
+          ? customerIds[faker.number.int({ min: 0, max: i - 1 })]
           : null;
 
       const rowValues: (string | null)[] = [
@@ -258,11 +245,7 @@ async function seedCustomers(
 
 // ---------- loan lifecycle simulation ----------
 
-type LoanOutcome =
-  | "PAID_ON_TIME"
-  | "PAID_LATE"
-  | "DEFAULTED"
-  | "STILL_OPEN";
+type LoanOutcome = "PAID_ON_TIME" | "PAID_LATE" | "DEFAULTED" | "STILL_OPEN";
 
 interface SimulatedPayment {
   weekNumber: number;
@@ -291,14 +274,7 @@ function simulateLoan(
   now: Date,
 ): SimulatedLoan {
   const nominalAmount = faker.helpers.arrayElement([
-    5000,
-    10000,
-    15000,
-    20000,
-    25000,
-    30000,
-    35000,
-    40000,
+    5000, 10000, 15000, 20000, 25000, 30000, 35000, 40000,
   ]);
 
   const totalMonths = faker.helpers.arrayElement([2, 2.5, 3]);
@@ -312,12 +288,9 @@ function simulateLoan(
   const disbursedAmount = nominalAmount - upfrontFee;
 
   const totalPayableAmount =
-    nominalAmount +
-    percentOf(nominalAmount, admin.default_interest_percentage);
+    nominalAmount + percentOf(nominalAmount, admin.default_interest_percentage);
 
-  const weeklyPayableAmount = Math.ceil(
-    totalPayableAmount / totalWeeks,
-  );
+  const weeklyPayableAmount = Math.ceil(totalPayableAmount / totalWeeks);
 
   const elapsedWeeks = Math.max(0, weeksBetween(issuedAt, now));
 
@@ -336,10 +309,7 @@ function simulateLoan(
 
   for (let week = 1; week <= weeksToSimulate; week++) {
     // A defaulted customer stops paying partway through the loan.
-    if (
-      outcome === "DEFAULTED" &&
-      week > Math.floor(totalWeeks * 0.4)
-    ) {
+    if (outcome === "DEFAULTED" && week > Math.floor(totalWeeks * 0.4)) {
       break;
     }
 
@@ -365,8 +335,7 @@ function simulateLoan(
         ? Math.max(
             1,
             Math.floor(
-              weeklyPayableAmount *
-                faker.number.float({ min: 0.3, max: 0.8 }),
+              weeklyPayableAmount * faker.number.float({ min: 0.3, max: 0.8 }),
             ),
           )
         : weeklyPayableAmount;
@@ -392,10 +361,7 @@ function simulateLoan(
     const lastPayment = payments[payments.length - 1];
 
     closedAt = minDate(
-      addDays(
-        lastPayment.paidAt,
-        faker.number.int({ min: 0, max: 3 }),
-      ),
+      addDays(lastPayment.paidAt, faker.number.int({ min: 0, max: 3 })),
       now,
     );
 
@@ -469,9 +435,7 @@ function buildLoansForCustomer(
 
   const randomStartTimestamp =
     startTimestamp +
-    Math.floor(
-      Math.random() * (nowTimestamp - startTimestamp + 1),
-    );
+    Math.floor(Math.random() * (nowTimestamp - startTimestamp + 1));
 
   let cursor = new Date(randomStartTimestamp);
 
@@ -506,10 +470,7 @@ function buildLoansForCustomer(
     });
 
     if (loan.closedAt) {
-      cursor = addDays(
-        loan.closedAt,
-        faker.number.int({ min: 7, max: 60 }),
-      );
+      cursor = addDays(loan.closedAt, faker.number.int({ min: 7, max: 60 }));
     } else {
       // Do not issue another loan while the previous loan is open.
       break;
@@ -572,23 +533,14 @@ async function seedLoansInBatches(
   const plans: SeedLoanPlan[] = [];
 
   for (let i = 0; i < customers.length; i++) {
-    plans.push(
-      ...buildLoansForCustomer(customers[i].id, admin, now),
-    );
+    plans.push(...buildLoansForCustomer(customers[i].id, admin, now));
 
-    if (
-      (i + 1) % 1000 === 0 ||
-      i + 1 === customers.length
-    ) {
-      console.log(
-        `Histories generated: ${i + 1}/${customers.length}`,
-      );
+    if ((i + 1) % 1000 === 0 || i + 1 === customers.length) {
+      console.log(`Histories generated: ${i + 1}/${customers.length}`);
     }
   }
 
-  console.log(
-    `Generated ${plans.length} loans. Inserting in batches...`,
-  );
+  console.log(`Generated ${plans.length} loans. Inserting in batches...`);
 
   // 1. Insert loans before their repayment tracks.
   await insertRowsInBatches(
@@ -643,9 +595,7 @@ async function seedLoansInBatches(
         payment.weekNumber,
         payment.amountPaid,
         loan.weeklyPayableAmount,
-        payment.amountPaid >= loan.weeklyPayableAmount
-          ? "PAID"
-          : "PARTIAL",
+        payment.amountPaid >= loan.weeklyPayableAmount ? "PAID" : "PARTIAL",
         payment.weekNumber > loan.totalWeeks,
       ]);
 
@@ -684,13 +634,7 @@ async function seedLoansInBatches(
   await insertRowsInBatches(
     pool,
     "payments",
-    [
-      "track_id",
-      "loan_id",
-      "amount_paid",
-      "collected_by_admin_id",
-      "paid_at",
-    ],
+    ["track_id", "loan_id", "amount_paid", "collected_by_admin_id", "paid_at"],
     payments,
     PAYMENT_BATCH_SIZE,
   );
@@ -724,16 +668,9 @@ async function main(): Promise<void> {
 
     const customers = await seedCustomers(pool);
 
-    console.log(
-      `Customer seeding complete: ${customers.length} customers.`,
-    );
+    console.log(`Customer seeding complete: ${customers.length} customers.`);
 
-    await seedLoansInBatches(
-      pool,
-      customers,
-      admin,
-      now,
-    );
+    await seedLoansInBatches(pool, customers, admin, now);
 
     console.log("All seed data inserted successfully.");
   } finally {

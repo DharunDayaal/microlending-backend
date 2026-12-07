@@ -21,7 +21,9 @@ type AuditMeta = Record<string, unknown>;
 const GROUPS = Object.keys(DEFAULT_SETTINGS) as SettingsGroupName[];
 
 /** Ascending, so the app can show presets as saved. */
-function sortPresets(presets: SettingsGroups["presets"]): SettingsGroups["presets"] {
+function sortPresets(
+  presets: SettingsGroups["presets"],
+): SettingsGroups["presets"] {
   const asc = (values: number[]) => [...values].sort((a, b) => a - b);
   return {
     ...presets,
@@ -35,7 +37,10 @@ function sortPresets(presets: SettingsGroups["presets"]): SettingsGroups["preset
 function fillDefaults(saved: Repo.StoredSettings["value"]): SettingsGroups {
   const groups = {} as Record<SettingsGroupName, Record<string, unknown>>;
   for (const group of GROUPS) {
-    const defaults = DEFAULT_SETTINGS[group] as unknown as Record<string, unknown>;
+    const defaults = DEFAULT_SETTINGS[group] as unknown as Record<
+      string,
+      unknown
+    >;
     const stored = saved[group] ?? {};
     groups[group] = Object.fromEntries(
       Object.keys(defaults).map((key) => [key, stored[key] ?? defaults[key]]),
@@ -55,7 +60,9 @@ function groupsOf(settings: AppSettings): SettingsGroups {
  * each call (one primary-key lookup), so a saved change applies to the next
  * request on every server instance without a restart.
  */
-export async function getSettings(client?: Pool | PoolClient): Promise<AppSettings> {
+export async function getSettings(
+  client?: Pool | PoolClient,
+): Promise<AppSettings> {
   const stored = await Repo.readSettingsRepo(client);
   return {
     version: stored?.value.version ?? 1,
@@ -66,7 +73,10 @@ export async function getSettings(client?: Pool | PoolClient): Promise<AppSettin
 }
 
 /** What the sign-in and register screens need before login. */
-export async function getPublicSettings(): Promise<{ version: number; auth: AuthSettings }> {
+export async function getPublicSettings(): Promise<{
+  version: number;
+  auth: AuthSettings;
+}> {
   const { version, auth } = await getSettings();
   return { version, auth };
 }
@@ -146,7 +156,11 @@ export async function updateSettings(
     if (!diff) return current; // nothing changed: keep the version
 
     const version = current.version + 1;
-    const saved = await Repo.saveSettingsRepo(client, { version, ...next }, user.id);
+    const saved = await Repo.saveSettingsRepo(
+      client,
+      { version, ...next },
+      user.id,
+    );
     await recordAudit(client, {
       action: AUDIT.SETTINGS_CHANGED,
       actor_id: user.id,
@@ -170,7 +184,8 @@ export function assertWithinLimits(
 ): void {
   if (
     terms.principal !== undefined &&
-    (terms.principal < limits.min_principal || terms.principal > limits.max_principal)
+    (terms.principal < limits.min_principal ||
+      terms.principal > limits.max_principal)
   ) {
     throw new AppError(
       400,

@@ -1,4 +1,4 @@
-import { OtpPurpose } from "./auth.types";
+import type { OtpPurpose } from "./auth.types";
 import * as AuthRepository from "./auth.repository";
 import * as OtpRepository from "./otp.repository";
 import { AppError } from "../../shared/errors/AppError";

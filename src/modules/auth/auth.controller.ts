@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import * as AuthService from "./auth.service";
 import { successResponse } from "../../shared/http/response";
-import {
+import type {
   LoginByEmailSchema,
   LoginByPhoneSchema,
   RefreshTokenSchema,

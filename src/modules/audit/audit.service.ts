@@ -3,11 +3,7 @@ import { AppError } from "../../shared/errors/AppError";
 import { logger } from "../../shared/logger";
 import * as Repo from "./audit.repository";
 import type { RequestingUser } from "../auth/auth.types";
-import type {
-  AuditEntry,
-  AuditLogItem,
-  AuditLogRow,
-} from "./audit.types";
+import type { AuditEntry, AuditLogItem, AuditLogRow } from "./audit.types";
 import type {
   ActionsQuerySchema,
   ListAuditLogsQuerySchema,

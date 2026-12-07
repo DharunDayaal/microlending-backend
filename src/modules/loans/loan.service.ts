@@ -6,8 +6,8 @@ import {
 import { AppError } from "../../shared/errors/AppError";
 import * as LoanRepository from "./loan.repository";
 import { findCustomerAccessInfoRepo } from "../users/user.repository";
-import { RequestingUser } from "../auth/auth.types";
-import {
+import type { RequestingUser } from "../auth/auth.types";
+import type {
   CollectionDueLoan,
   CollectPaymentOptions,
   CollectPaymentResult,
@@ -88,10 +88,7 @@ async function assertLoanAccess(
   }
   // employees see every loan (whoever issued it) of customers they created
   if (user.role === "USER") {
-    const customer = await findCustomerAccessInfoRepo(
-      loan.customer_id,
-      client,
-    );
+    const customer = await findCustomerAccessInfoRepo(loan.customer_id, client);
     if (!customer || customer.created_by !== user.id) {
       throw new AppError(403, "You don't have access to this loan");
     }
@@ -211,22 +208,39 @@ export async function collectPayment(
   }
   const { offline, schedule } = await getSettings();
   const rules: PaymentRules = {
-    collectedAt: parseCollectedAt(opts.collectedAt, offline.payment_max_age_days),
+    collectedAt: parseCollectedAt(
+      opts.collectedAt,
+      offline.payment_max_age_days,
+    ),
     overdueGraceWeeks: schedule.overdue_grace_weeks,
   };
 
   try {
     return await withTransaction((client) =>
-      collectPaymentTx(client, loanId, weekNumber, amountPaid, user, opts, rules, meta),
+      collectPaymentTx(
+        client,
+        loanId,
+        weekNumber,
+        amountPaid,
+        user,
+        opts,
+        rules,
+        meta,
+      ),
     );
   } catch (error) {
     // Same key sent for two different loans at the same moment: the loan locks
     // don't serialise them, so the unique index catches the second one.
     if (
-      (error as { code?: string; constraint?: string }).code === PG_UNIQUE_VIOLATION_ERROR_CODE &&
-      (error as { constraint?: string }).constraint === "payments_idempotency_key_uidx"
+      (error as { code?: string; constraint?: string }).code ===
+        PG_UNIQUE_VIOLATION_ERROR_CODE &&
+      (error as { constraint?: string }).constraint ===
+        "payments_idempotency_key_uidx"
     ) {
-      throw new AppError(409, "This request key was already used for a different payment");
+      throw new AppError(
+        409,
+        "This request key was already used for a different payment",
+      );
     }
     throw error;
   }
@@ -276,11 +290,17 @@ async function collectPaymentTx(
         );
       }
       // same request again: change nothing, return the current state
-      const track = await LoanRepository.findTrackByIdRepo(client, prior.track_id);
+      const track = await LoanRepository.findTrackByIdRepo(
+        client,
+        prior.track_id,
+      );
       return {
         track: {
           ...track,
-          remaining_balance: Math.max(track.target_amount - track.total_collected, 0),
+          remaining_balance: Math.max(
+            track.target_amount - track.total_collected,
+            0,
+          ),
         },
         loan,
         replayed: true,
@@ -289,7 +309,10 @@ async function collectPaymentTx(
     }
   }
 
-  if (collectedAt && collectedAt.getTime() < new Date(loan.issued_at).getTime()) {
+  if (
+    collectedAt &&
+    collectedAt.getTime() < new Date(loan.issued_at).getTime()
+  ) {
     throw new AppError(400, "collected_at is before the loan was issued");
   }
 
@@ -325,7 +348,11 @@ async function collectPaymentTx(
   const flags: string[] = [];
   if (track.status === "PAID") flags.push("WEEK_ALREADY_PAID");
   if (
-    (await LoanRepository.countOtherCollectorPaymentsRepo(client, track.id, user.id)) > 0
+    (await LoanRepository.countOtherCollectorPaymentsRepo(
+      client,
+      track.id,
+      user.id,
+    )) > 0
   ) {
     flags.push("OTHER_COLLECTOR_THIS_WEEK");
   }
@@ -386,10 +413,8 @@ async function collectPaymentTx(
     },
   });
 
-  const totalCollectedForLoan = await LoanRepository.sumTotalCollectedForLoanRepo(
-    client,
-    loanId,
-  );
+  const totalCollectedForLoan =
+    await LoanRepository.sumTotalCollectedForLoanRepo(client, loanId);
 
   let updatedLoan = loan;
   if (totalCollectedForLoan >= loan.total_payable_amount) {

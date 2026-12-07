@@ -1,5 +1,3 @@
-import { NODE_ENV } from "../../config/env";
-
 export async function sendOtpSms(
   phoneNumber: string,
   otpCode: string,

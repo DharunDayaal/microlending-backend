@@ -14,23 +14,57 @@ export function validateSettings(s: SettingsGroups): SettingsIssue[] {
   /** value must be in [min, max] */
   const between = (field: string, value: number, min: number, max: number) => {
     if (value < min) {
-      fail({ field, rule: "min", limit: min, value, message: `${field} must be at least ${min}` });
+      fail({
+        field,
+        rule: "min",
+        limit: min,
+        value,
+        message: `${field} must be at least ${min}`,
+      });
     } else if (value > max) {
-      fail({ field, rule: "max", limit: max, value, message: `${field} must be at most ${max}` });
+      fail({
+        field,
+        rule: "max",
+        limit: max,
+        value,
+        message: `${field} must be at most ${max}`,
+      });
     }
   };
   const aboveZero = (field: string, value: number) => {
     if (value <= 0) {
-      fail({ field, rule: "greater_than", limit: 0, value, message: `${field} must be more than 0` });
+      fail({
+        field,
+        rule: "greater_than",
+        limit: 0,
+        value,
+        message: `${field} must be more than 0`,
+      });
     }
   };
-  const lessThan = (field: string, value: number, other: string, otherValue: number) => {
+  const lessThan = (
+    field: string,
+    value: number,
+    other: string,
+    otherValue: number,
+  ) => {
     if (value >= otherValue) {
-      fail({ field, rule: "less_than", other, value, message: `${field} must be less than ${other}` });
+      fail({
+        field,
+        rule: "less_than",
+        other,
+        value,
+        message: `${field} must be less than ${other}`,
+      });
     }
   };
   /** 1–6 values, no duplicates, each in [min, max] */
-  const presetList = (field: string, values: number[], min: number, max: number) => {
+  const presetList = (
+    field: string,
+    values: number[],
+    min: number,
+    max: number,
+  ) => {
     if (values.length < 1 || values.length > 6) {
       fail({
         field,
@@ -40,9 +74,15 @@ export function validateSettings(s: SettingsGroups): SettingsIssue[] {
         message: `${field} needs 1 to 6 values`,
       });
     }
-    values.forEach((v, i) => between(`${field}[${i}]`, v, min, max));
+    values.forEach((v, i) => {
+      between(`${field}[${i}]`, v, min, max);
+    });
     if (new Set(values).size !== values.length) {
-      fail({ field, rule: "duplicate", message: `${field} has the same value twice` });
+      fail({
+        field,
+        rule: "duplicate",
+        message: `${field} has the same value twice`,
+      });
     }
   };
 
@@ -50,22 +90,67 @@ export function validateSettings(s: SettingsGroups): SettingsIssue[] {
 
   // limits
   aboveZero("limits.min_principal", limits.min_principal);
-  lessThan("limits.min_principal", limits.min_principal, "limits.max_principal", limits.max_principal);
+  lessThan(
+    "limits.min_principal",
+    limits.min_principal,
+    "limits.max_principal",
+    limits.max_principal,
+  );
   aboveZero("limits.min_months", limits.min_months);
-  lessThan("limits.min_months", limits.min_months, "limits.max_months", limits.max_months);
+  lessThan(
+    "limits.min_months",
+    limits.min_months,
+    "limits.max_months",
+    limits.max_months,
+  );
   between("limits.max_fee_percent", limits.max_fee_percent, 0, 100);
   between("limits.max_interest_percent", limits.max_interest_percent, 0, 100);
 
   // loan_defaults must sit inside the limits
-  between("loan_defaults.interest_percent", loan_defaults.interest_percent, 0, limits.max_interest_percent);
-  between("loan_defaults.upfront_fee_percent", loan_defaults.upfront_fee_percent, 0, limits.max_fee_percent);
-  between("loan_defaults.total_months", loan_defaults.total_months, limits.min_months, limits.max_months);
+  between(
+    "loan_defaults.interest_percent",
+    loan_defaults.interest_percent,
+    0,
+    limits.max_interest_percent,
+  );
+  between(
+    "loan_defaults.upfront_fee_percent",
+    loan_defaults.upfront_fee_percent,
+    0,
+    limits.max_fee_percent,
+  );
+  between(
+    "loan_defaults.total_months",
+    loan_defaults.total_months,
+    limits.min_months,
+    limits.max_months,
+  );
 
   // presets must sit inside the limits
-  presetList("presets.interest_percent", presets.interest_percent, 0, limits.max_interest_percent);
-  presetList("presets.upfront_fee_percent", presets.upfront_fee_percent, 0, limits.max_fee_percent);
-  presetList("presets.total_months", presets.total_months, limits.min_months, limits.max_months);
-  between("presets.preview_principal", presets.preview_principal, limits.min_principal, limits.max_principal);
+  presetList(
+    "presets.interest_percent",
+    presets.interest_percent,
+    0,
+    limits.max_interest_percent,
+  );
+  presetList(
+    "presets.upfront_fee_percent",
+    presets.upfront_fee_percent,
+    0,
+    limits.max_fee_percent,
+  );
+  presetList(
+    "presets.total_months",
+    presets.total_months,
+    limits.min_months,
+    limits.max_months,
+  );
+  between(
+    "presets.preview_principal",
+    presets.preview_principal,
+    limits.min_principal,
+    limits.max_principal,
+  );
 
   // schedule
   between("schedule.weeks_per_month", schedule.weeks_per_month, 4, 4.35);
@@ -84,14 +169,20 @@ export function validateSettings(s: SettingsGroups): SettingsIssue[] {
   between("auth.otp_resend_seconds", auth.otp_resend_seconds, 15, 300);
   between("auth.otp_resend_step_seconds", auth.otp_resend_step_seconds, 0, 300);
   between("auth.password_min_length", auth.password_min_length, 6, 64);
-  between("auth.approval_review_hours_min", auth.approval_review_hours_min, 1, 720);
+  between(
+    "auth.approval_review_hours_min",
+    auth.approval_review_hours_min,
+    1,
+    720,
+  );
   if (auth.approval_review_hours_max < auth.approval_review_hours_min) {
     fail({
       field: "auth.approval_review_hours_max",
       rule: "at_least",
       other: "auth.approval_review_hours_min",
       value: auth.approval_review_hours_max,
-      message: "auth.approval_review_hours_max must be at least auth.approval_review_hours_min",
+      message:
+        "auth.approval_review_hours_max must be at least auth.approval_review_hours_min",
     });
   }
 

@@ -6,14 +6,14 @@ import {
 } from "../../shared/constants";
 import { AppError } from "../../shared/errors/AppError";
 import { successResponse } from "../../shared/http/response";
-import {
+import type {
   CollectionsDueQuerySchema,
   CollectPaymentSchema,
   CreateLoanSchema,
   ListLoansQuerySchema,
   ListPaymentsQuerySchema,
 } from "./loan.schema";
-import { CreateLoanPayload } from "./loan.types";
+import type { CreateLoanPayload } from "./loan.types";
 import * as LoanService from "./loan.service";
 import * as AuthRepository from "../auth/auth.repository";
 import { auditContext } from "../audit/audit.service";

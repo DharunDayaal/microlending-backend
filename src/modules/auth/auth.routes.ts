@@ -51,10 +51,6 @@ router.post(
   AuthController.refreshTokens,
 );
 
-router.post(
-  "/logout",
-  validateBody(refreshTokenSchema),
-  AuthController.logout,
-);
+router.post("/logout", validateBody(refreshTokenSchema), AuthController.logout);
 
 export default router;

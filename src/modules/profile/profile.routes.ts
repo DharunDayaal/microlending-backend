@@ -11,7 +11,6 @@ import {
 export const meRouter = Router();
 export const adminsRouter = Router();
 
-
 meRouter.get("/", C.getMe);
 meRouter.patch("/", C.updateMe);
 meRouter.post("/phone", C.changePhone);
