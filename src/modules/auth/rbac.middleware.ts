@@ -87,13 +87,16 @@ export async function rbacAuth(
     if (error instanceof AppError) {
       return next(error);
     }
-    logger.error(`Unexpected error in rbacAuth middleware: ${error}`);
+    // Token problems are all handled above, so this is the server failing
+    // (usually the database timing out on the user lookup). Answer 503, not 401,
+    // so the app retries instead of treating the session as invalid.
+    logger.error({ err: error }, "rbacAuth: could not check the user");
     next(
       new AppError(
-        401,
-        "Invalid or expired access token",
+        503,
+        "Service is busy, please try again",
         true,
-        "TOKEN_INVALID",
+        "SERVICE_UNAVAILABLE",
       ),
     );
   }
