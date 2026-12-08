@@ -1,4 +1,4 @@
-import { LoanStatus } from "../loans/loan.types";
+import type { LoanStatus } from "../loans/loan.types";
 
 export type Week =
   | "MONDAY"
@@ -17,7 +17,7 @@ export interface User {
   phone_number: string;
   referred_by_id: string | null;
   preferred_payment_day: Week | null;
-  preferred_payment_time: String | null;
+  preferred_payment_time: string | null;
   street_name: string | null;
   city: string;
   district: string;
@@ -45,7 +45,7 @@ export interface ListUsersFilters {
   search?: string;
   page: number;
   limit: number;
-  owningAdminId?: String;
+  owningAdminId?: string;
   createdBy?: string;
 }
 

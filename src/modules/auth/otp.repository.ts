@@ -1,5 +1,5 @@
-import { Pool, PoolClient } from "pg";
-import { OtpCode, OtpPurpose } from "./auth.types";
+import type { Pool, PoolClient } from "pg";
+import type { OtpCode, OtpPurpose } from "./auth.types";
 import { getPool } from "../../config/database";
 
 type Queryable = Pool | PoolClient;

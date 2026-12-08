@@ -134,7 +134,7 @@ function csvSink(filePath: string, columns: ExportColumn[]): RowSink {
       await start();
       let chunk = "";
       for (const row of rows) {
-        chunk += columns.map((c) => csvCell(c, row[c.key])).join(",") + "\r\n";
+        chunk += `${columns.map((c) => csvCell(c, row[c.key])).join(",")}\r\n`;
       }
       if (chunk) await write(chunk);
     },

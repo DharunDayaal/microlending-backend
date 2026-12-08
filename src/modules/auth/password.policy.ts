@@ -11,9 +11,12 @@ export function failedPasswordRules(
 ): PasswordRule[] {
   const failed: PasswordRule[] = [];
   if (password.length < auth.password_min_length) failed.push("min_length");
-  if (auth.password_require_upper && !/\p{Lu}/u.test(password)) failed.push("upper");
-  if (auth.password_require_number && !/\d/.test(password)) failed.push("number");
-  if (auth.password_require_symbol && !/[^\p{L}\p{N}]/u.test(password)) failed.push("symbol");
+  if (auth.password_require_upper && !/\p{Lu}/u.test(password))
+    failed.push("upper");
+  if (auth.password_require_number && !/\d/.test(password))
+    failed.push("number");
+  if (auth.password_require_symbol && !/[^\p{L}\p{N}]/u.test(password))
+    failed.push("symbol");
   return failed;
 }
 
@@ -22,7 +25,10 @@ export function failedPasswordRules(
  * change password. Login does not check it, so a stricter rule never locks
  * anyone out of an existing password.
  */
-export function assertPasswordAllowed(password: string, auth: AuthSettings): void {
+export function assertPasswordAllowed(
+  password: string,
+  auth: AuthSettings,
+): void {
   const failed = failedPasswordRules(password, auth);
   if (!failed.length) return;
 

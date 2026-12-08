@@ -111,7 +111,6 @@ export async function updateProfile(
         });
       }
       return row;
-      return row;
     });
     return buildProfile(updated);
   } catch (error) {
@@ -376,6 +375,7 @@ export async function getStats(user: RequestingUser, q: StatsQuerySchema) {
 
   const [trend, behaviour, overview, customersPaid] = await Promise.all([
     AnalyticsRepo.getCollectionsTrendRepo(scope, from, to, "month"),
+    // biome-ignore lint/complexity/useMathMinMax: ISO date strings, not numbers
     AnalyticsRepo.getPaymentBehaviourRepo(scope, from, to < today ? to : today),
     AnalyticsRepo.getOverviewRepo(scope),
     Repo.countCustomersPaidRepo(scope, from, to),
@@ -409,7 +409,7 @@ export async function getTeam(user: RequestingUser, q: TeamQuerySchema) {
     adminId = user.id;
   } else if (q.admin_id) {
     const admin = await Repo.findUserRepo(q.admin_id);
-    if (!admin || admin.role !== "ADMIN") {
+    if (admin?.role !== "ADMIN") {
       throw new AppError(404, "Admin not found");
     }
     adminId = admin.id;
@@ -471,7 +471,7 @@ async function setAdminFlag(
 ) {
   requireSuperAdmin(user);
   const before = await Repo.findUserRepo(adminId);
-  if (!before || before.role !== "ADMIN") {
+  if (before?.role !== "ADMIN") {
     throw new AppError(404, "Admin not found");
   }
   if (before[flag] === value) return before;
@@ -481,7 +481,7 @@ async function setAdminFlag(
       `admin-flag:${adminId}`,
     ]);
     const before = await Repo.findUserRepo(adminId, client); // read after the lock
-    if (!before || before.role !== "ADMIN") {
+    if (before?.role !== "ADMIN") {
       throw new AppError(404, "Admin not found");
     }
     if (before[flag] === value) return before;

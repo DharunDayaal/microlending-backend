@@ -1,4 +1,4 @@
-import { Pool, PoolClient, PoolConfig } from "pg";
+import { Pool, type PoolClient, type PoolConfig } from "pg";
 import { DATABASE_URL } from "./env";
 import { logger } from "../shared/logger";
 

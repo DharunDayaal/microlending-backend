@@ -1,9 +1,5 @@
 // Small SQL helpers shared by every export definition.
-import type {
-  ExportCursor,
-  ExportFilters,
-  ExportScope,
-} from "../export.types";
+import type { ExportCursor, ExportFilters, ExportScope } from "../export.types";
 
 export const TZ = "Asia/Kolkata";
 export const TODAY = `(now() AT TIME ZONE '${TZ}')::date`;

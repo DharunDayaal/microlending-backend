@@ -30,9 +30,7 @@ async function loadManaged(user: RequestingUser, id: string) {
   requireManager(user);
   const row = await Repo.findEmployeeRepo(id);
   const outOfScope =
-    !row ||
-    row.role !== "USER" ||
-    (user.role === "ADMIN" && row.admin_id !== user.id);
+    row?.role !== "USER" || (user.role === "ADMIN" && row.admin_id !== user.id);
   if (outOfScope) throw new AppError(404, "Employee not found");
   return row;
 }

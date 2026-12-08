@@ -1,5 +1,5 @@
 import { getPool } from "../../config/database";
-import { OverdueLoanRow } from "./report.types";
+import type { OverdueLoanRow } from "./report.types";
 
 export type ReportScope = {
   owningAdminId?: string; // loans.owning_admin_id (ADMIN / USER)

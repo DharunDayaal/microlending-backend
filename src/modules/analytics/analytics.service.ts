@@ -1,6 +1,6 @@
 import { AppError } from "../../shared/errors/AppError";
 import * as Repo from "./analytics.repository";
-import { RequestingUser } from "../auth/auth.types";
+import type { RequestingUser } from "../auth/auth.types";
 import {
   pageFromExtraRow,
   pageOffset,
@@ -82,7 +82,6 @@ function resolveRange(q: { from?: string; to?: string }) {
 
 const AGING_ORDER = ["CURRENT", "1-7", "8-14", "15-30", "30+"];
 const STATUS_ORDER = ["ACTIVE", "OVERDUE", "DEFAULTED", "PAID_OFF", "CLOSED"];
-
 
 function fillAging(
   rows: { bucket: string; loans: number; outstanding: number }[],
@@ -229,7 +228,10 @@ export async function getStatusBreakdown(user: RequestingUser, q: ScopeQuery) {
   };
 }
 
-export async function getDisbursementTrend(user: RequestingUser, q: TrendQuery) {
+export async function getDisbursementTrend(
+  user: RequestingUser,
+  q: TrendQuery,
+) {
   requireAdmin(user);
   const { from, to } = resolveRange(q);
   const series = await Repo.getDisbursementTrendRepo(
@@ -252,7 +254,11 @@ export async function getDisbursementTrend(user: RequestingUser, q: TrendQuery) 
 }
 
 function shapeEarnings<
-  T extends { fees: number; interest_earned: number; interest_expected: number },
+  T extends {
+    fees: number;
+    interest_earned: number;
+    interest_expected: number;
+  },
 >(rows: T[]) {
   const fees = rows.reduce((s, r) => s + r.fees, 0);
   const interest = rows.reduce((s, r) => s + r.interest_earned, 0);
@@ -443,7 +449,7 @@ export async function getGeography(user: RequestingUser, q: GeographyQuery) {
 // Employees (admin level)
 // ---------------------------------------------------------------------------
 
-function shapeEmployeeRow(r: Record<string, any>) {
+function shapeEmployeeRow(r: Repo.PerformanceRow) {
   return {
     employee_id: r.employee_id,
     name: r.name,
@@ -537,12 +543,7 @@ export async function getPlatformOverview(user: RequestingUser) {
   const [overview, counts, earnings] = await Promise.all([
     buildOverview({}),
     Repo.getPlatformCountsRepo(),
-    Repo.getEarningsTrendRepo(
-      {},
-      "2000-01-01",
-      todayIst(),
-      "month",
-    ),
+    Repo.getEarningsTrendRepo({}, "2000-01-01", todayIst(), "month"),
   ]);
   const e = shapeEarnings(earnings).totals;
   return { ...overview, accounts: counts, earnings: e };
@@ -562,7 +563,7 @@ export async function getAdminsPerformance(
     from,
     to,
     metadata: page.metadata,
-    admins: page.rows.map((r: any) => ({
+    admins: page.rows.map((r) => ({
       admin_id: r.admin_id,
       name: r.name,
       customers: r.customers,
@@ -605,7 +606,13 @@ export async function getPlatformCollectionsTrend(
     q.split_by_admin,
   );
   const shaped = summarizeTrend(rows);
-  return { from, to, group_by: q.group_by, split_by_admin: q.split_by_admin, ...shaped };
+  return {
+    from,
+    to,
+    group_by: q.group_by,
+    split_by_admin: q.split_by_admin,
+    ...shaped,
+  };
 }
 
 export async function getPlatformEarningsTrend(
@@ -655,16 +662,16 @@ export async function getRiskConcentration(
   requireSuperAdmin(user);
   const r = await Repo.getRiskConcentrationRepo(q.limit, pageOffset(q));
   const top = pageFromExtraRow(r.top_exposures, q);
-  const total = r.by_admin.reduce((s, a: any) => s + a.outstanding, 0);
+  const total = r.by_admin.reduce((s, a) => s + a.outstanding, 0);
   return {
     total_outstanding: total,
-    by_admin: r.by_admin.map((a: any) => ({
+    by_admin: r.by_admin.map((a) => ({
       ...a,
       share_pct: pct(a.outstanding, total),
       par_pct: pct(a.par_amount, a.outstanding),
     })),
     // metadata pages top_exposures; by_admin is always complete
-    top_exposures: top.rows.map((e: any) => ({
+    top_exposures: top.rows.map((e) => ({
       ...e,
       share_pct: pct(e.outstanding, total),
     })),

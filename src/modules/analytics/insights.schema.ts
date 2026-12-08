@@ -1,8 +1,5 @@
 import { z } from "zod";
-import {
-  rangeQuerySchema,
-  scopeQuerySchema,
-} from "./analytics.schema";
+import { rangeQuerySchema, scopeQuerySchema } from "./analytics.schema";
 
 const month = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM");
 

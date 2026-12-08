@@ -5,7 +5,7 @@ import { logger } from "../../shared/logger";
 import { verifyAccessToken } from "./jwt";
 import { findAdminByIdRepo } from "./auth.repository";
 import { getAllowedRoles, isPublicRoute } from "./rbac.rules";
-import { AccessTokenPayload } from "./auth.types";
+import type { AccessTokenPayload } from "./auth.types";
 
 function requestPath(req: Request): string {
   const combined = `${req.baseUrl}${req.path}`;
@@ -28,7 +28,7 @@ export async function rbacAuth(
     }
 
     const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    if (!authHeader?.startsWith("Bearer ")) {
       return next(
         new AppError(
           401,
@@ -55,7 +55,7 @@ export async function rbacAuth(
     }
 
     const admin = await findAdminByIdRepo(decodedToken.user_id);
-    if (!admin || !admin.is_active) {
+    if (!admin?.is_active) {
       return next(
         new AppError(
           401,
@@ -81,19 +81,26 @@ export async function rbacAuth(
       );
     }
 
-    req.user = { id: admin.id, role: admin.role, teamId: admin.admin_id ?? admin.id };
+    req.user = {
+      id: admin.id,
+      role: admin.role,
+      teamId: admin.admin_id ?? admin.id,
+    };
     next();
   } catch (error) {
     if (error instanceof AppError) {
       return next(error);
     }
-    logger.error(`Unexpected error in rbacAuth middleware: ${error}`);
+    // Token problems are all handled above, so this is the server failing
+    // (usually the database timing out on the user lookup). Answer 503, not 401,
+    // so the app retries instead of treating the session as invalid.
+    logger.error({ err: error }, "rbacAuth: could not check the user");
     next(
       new AppError(
-        401,
-        "Invalid or expired access token",
+        503,
+        "Service is busy, please try again",
         true,
-        "TOKEN_INVALID",
+        "SERVICE_UNAVAILABLE",
       ),
     );
   }

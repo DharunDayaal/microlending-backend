@@ -1,6 +1,6 @@
-import { Pool, PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { getPool } from "../../config/database";
-import {
+import type {
   CreateLoanPayload,
   Loan,
   LoanStatus,

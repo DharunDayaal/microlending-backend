@@ -1,4 +1,4 @@
-import { Loan } from "./loan.types";
+import type { Loan } from "./loan.types";
 
 /**
  * True once the term plus the grace period has ended. A grace change applies to
@@ -9,7 +9,9 @@ export function isPastDue(
   overdueGraceWeeks: number,
 ): boolean {
   const dueDate = new Date(loan.issued_at);
-  dueDate.setDate(dueDate.getDate() + (loan.total_weeks + overdueGraceWeeks) * 7);
+  dueDate.setDate(
+    dueDate.getDate() + (loan.total_weeks + overdueGraceWeeks) * 7,
+  );
   return new Date() > dueDate;
 }
 

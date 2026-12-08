@@ -1,4 +1,4 @@
-import { Loan } from "../loans/loan.types";
+import type { Loan } from "../loans/loan.types";
 
 /**
  * This interface represents the cash outstanding report for a given period.

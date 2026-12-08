@@ -1,16 +1,26 @@
 {
   "name": "micro-lending",
   "version": "1.0.0",
-  "description": "",
+  "description": "Micro-lending backend API",
   "main": "index.js",
   "scripts": {
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "lint": "biome lint --error-on-warnings .",
+    "format": "biome format --write .",
+    "check": "biome check --error-on-warnings .",
+    "check:fix": "biome check --write .",
+    "ci": "biome ci --error-on-warnings . && tsc --noEmit",
     "seed": "tsx src/scripts/seed.ts",
     "smoke": "tsx src/scripts/smokeTest.ts",
-    "stress": "tsx stress-test.ts"
+    "stress": "tsx stress-test.ts",
+    "prepare": "husky"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@faker-js/faker": "^10.6.0",
     "@types/bcrypt": "^6.0.0",
     "@types/cors": "^2.8.19",
@@ -20,6 +30,8 @@
     "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.23.1",
     "autocannon": "^8.0.0",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.7.0",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },
@@ -38,5 +50,22 @@
     "pino": "^10.3.1",
     "pino-http": "^11.0.0",
     "zod": "^4.6.5"
+  },
+  "allowScripts": {
+    "bcrypt": true,
+    "esbuild": true,
+    "fsevents": true
+  },
+  "private": true,
+  "lint-staged": {
+    "*.{ts,js,mjs,cjs,json,jsonc}": [
+      "biome check --error-on-warnings --no-errors-on-unmatched --files-ignore-unknown=true"
+    ]
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "0.12.5",
+      "uuid": "^11.1.1"
+    }
   }
 }

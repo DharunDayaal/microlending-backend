@@ -79,7 +79,9 @@ function fieldName(path: PropertyKey[]): string {
 /** Parses a PATCH body; every problem is returned, not just the first. */
 export function parseSettingsPatch(
   body: unknown,
-): { patch: SettingsPatch; issues: [] } | { patch: null; issues: SettingsIssue[] } {
+):
+  | { patch: SettingsPatch; issues: [] }
+  | { patch: null; issues: SettingsIssue[] } {
   const result = settingsPatchSchema.safeParse(body ?? {});
   if (result.success) return { patch: result.data, issues: [] };
 

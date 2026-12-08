@@ -1,6 +1,6 @@
 import { getPool } from "../../config/database";
-import { Pool, PoolClient } from "pg";
-import { RefreshToken } from "./auth.types";
+import type { Pool, PoolClient } from "pg";
+import type { RefreshToken } from "./auth.types";
 
 type Queryable = Pool | PoolClient;
 
@@ -57,12 +57,14 @@ export async function findRefreshTokenByHashForUpdateRepo(
   return result.rows[0] ?? null;
 }
 
-export async function findRefreshTokenByHashRepo(tokenHash: string): Promise<RefreshToken | null> {
+export async function findRefreshTokenByHashRepo(
+  tokenHash: string,
+): Promise<RefreshToken | null> {
   const result = await getPool().query(
     `
       SELECT * FROM refresh_tokens WHERE token_hash = $1
     `,
-    [tokenHash]
+    [tokenHash],
   );
 
   return result.rows[0] ?? null;

@@ -30,7 +30,12 @@ export async function getNewCustomersRepo(
   to: string,
 ): Promise<number> {
   const values: unknown[] = [from, to];
-  const clause = scopeClause(scope, values, "u.owning_admin_id", "u.created_by");
+  const clause = scopeClause(
+    scope,
+    values,
+    "u.owning_admin_id",
+    "u.created_by",
+  );
   const response = await getPool().query(
     `
       SELECT COUNT(*)::int AS n
@@ -67,7 +72,12 @@ export async function getCohortsRepo(
   weeks: number,
 ): Promise<{ sizes: CohortSizeRow[]; curve: CohortCurveRow[] }> {
   const buildLoans = (values: unknown[]) => {
-    const clause = scopeClause(scope, values, "l.owning_admin_id", "u.created_by");
+    const clause = scopeClause(
+      scope,
+      values,
+      "l.owning_admin_id",
+      "u.created_by",
+    );
     values.push(fromDate);
     const f = values.length;
     return `

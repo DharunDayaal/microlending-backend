@@ -1,10 +1,6 @@
 import type { Pool, PoolClient } from "pg";
 import { getPool } from "../../config/database";
-import type {
-  AuditEntry,
-  AuditListFilters,
-  AuditLogRow,
-} from "./audit.types";
+import type { AuditEntry, AuditListFilters, AuditLogRow } from "./audit.types";
 
 type Db = Pool | PoolClient;
 

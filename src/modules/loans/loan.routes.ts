@@ -39,6 +39,10 @@ loanRouter.get(
   validateQuery(collectionsDueQuerySchema),
   LoanController.collectionsDue,
 );
-loanRouter.get("/payments/:loanId", validateQuery(listPaymentsQuerySchema), LoanController.listPayments);
+loanRouter.get(
+  "/payments/:loanId",
+  validateQuery(listPaymentsQuerySchema),
+  LoanController.listPayments,
+);
 
 export default loanRouter;

@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import * as ReportService from "./report.service";
 import { successResponse } from "../../shared/http/response";
-import { OverdueLoansQuerySchema } from "./report.schema";
+import type { OverdueLoansQuerySchema } from "./report.schema";
 
 export async function cashOutstanding(
   req: Request,

@@ -4,10 +4,7 @@ import { EXPORT_WORKER_SECRET } from "../../config/env";
 import { AppError } from "../../shared/errors/AppError";
 import { successResponse } from "../../shared/http/response";
 import * as Service from "./export.service";
-import {
-  cleanupExports,
-  runNextExport,
-} from "./export.worker";
+import { cleanupExports, runNextExport } from "./export.worker";
 import {
   createExportSchema,
   exportIdParamSchema,

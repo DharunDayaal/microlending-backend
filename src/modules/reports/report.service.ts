@@ -1,6 +1,6 @@
 import * as ReportRepository from "./report.repository";
-import { RequestingUser } from "../auth/auth.types";
-import { CashOutstandingReport, EarningsReport } from "./report.types";
+import type { RequestingUser } from "../auth/auth.types";
+import type { CashOutstandingReport, EarningsReport } from "./report.types";
 import { getSettings } from "../settings/settings.service";
 
 /**

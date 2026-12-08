@@ -1,7 +1,7 @@
-import { Pool, PoolClient } from "pg";
+import type { Pool, PoolClient } from "pg";
 import { getPool } from "../../config/database";
-import { CreateUserSchema } from "./user.schema";
-import {
+import type { CreateUserSchema } from "./user.schema";
+import type {
   CustomerProfile,
   DashboardSummary,
   FlatCustomerProfile,
@@ -342,7 +342,13 @@ export async function findReferralsByUserIdRepo(
       ORDER BY r.created_at DESC, r.id DESC
       LIMIT $4 OFFSET $5
     `,
-    [userId, scope.owningAdminId ?? null, scope.createdBy ?? null, limit + 1, offset],
+    [
+      userId,
+      scope.owningAdminId ?? null,
+      scope.createdBy ?? null,
+      limit + 1,
+      offset,
+    ],
   );
   return result.rows;
 }

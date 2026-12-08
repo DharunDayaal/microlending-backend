@@ -26,7 +26,6 @@ const CONNECTIONS = Number(10);
 const DURATION_SECONDS = Number(10);
 const PIPELINING = Number(1);
 
-
 async function getAuthToken(): Promise<string> {
   const response = await fetch(LOGIN_URL, {
     method: "POST",
@@ -101,7 +100,7 @@ async function main(): Promise<void> {
     p99_9?: number;
   };
 
-  const report = {
+  const _report = {
     reportGeneratedAt: new Date().toISOString(),
     test: {
       target: LOANS_URL,
@@ -137,7 +136,7 @@ async function main(): Promise<void> {
     rawAutocannonResult: result,
   };
 
-  // await writeFile(OUTPUT_FILE, JSON.stringify(report, null, 2), "utf8");
+  // await writeFile(OUTPUT_FILE, JSON.stringify(_report, null, 2), "utf8");
 
   console.log("\n========== AUTOCANNON STRESS TEST REPORT ==========");
   console.log(`Target:              ${LOANS_URL}`);
