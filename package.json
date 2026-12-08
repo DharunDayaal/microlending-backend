@@ -61,5 +61,11 @@
     "*.{ts,js,mjs,cjs,json,jsonc}": [
       "biome check --error-on-warnings --no-errors-on-unmatched --files-ignore-unknown=true"
     ]
+  },
+  "overrides": {
+    "exceljs": {
+      "unzipper": "0.12.5",
+      "uuid": "^11.1.1"
+    }
   }
 }
