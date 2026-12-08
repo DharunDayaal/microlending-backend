@@ -5,7 +5,7 @@ import { SET_RATE_LIMIT } from "./config/env";
 import { AppError } from "./shared/errors/AppError";
 import { errorHandler } from "./shared/errors/errorHandler";
 import { httpLogger } from "./shared/logger";
-import { apiRateLimitConfig } from "./shared/middleware/rateLimiter";
+import { apiRateLimiter } from "./shared/middleware/rateLimiter";
 import healthRouter from "./modules/health/health.routes";
 import apiRouter from "./routes";
 
@@ -24,7 +24,7 @@ export function createApp() {
 
   app.set("trust proxy", 1);
   if (SET_RATE_LIMIT === "true") {
-    app.use(apiRateLimitConfig);
+    app.use(apiRateLimiter);
   }
 
   app.use("/api", apiRouter);
