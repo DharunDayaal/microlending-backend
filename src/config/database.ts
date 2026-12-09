@@ -1,3 +1,4 @@
+import { attachDatabasePool } from "@vercel/functions";
 import { Pool, type PoolClient, type PoolConfig } from "pg";
 import { DATABASE_URL } from "./env";
 import { logger } from "../shared/logger";
@@ -20,8 +21,9 @@ function buildPoolConfig(connectionString: string): PoolConfig {
     application_name: "micro-lending-api",
 
     // Each serverless instance gets its own pool, and Supavisor (port 6543)
-    // multiplexes them, so keep per-instance pools small there.
-    max: intFromEnv("DB_POOL_MAX", IS_SERVERLESS ? 10 : 20),
+    // caps client connections (200 on the free plan), so keep per-instance
+    // pools small there: instances x max must stay well under that cap.
+    max: intFromEnv("DB_POOL_MAX", IS_SERVERLESS ? 5 : 20),
     min: 0,
 
     // Close idle clients quickly. On Vercel a frozen lambda's sockets are
@@ -63,6 +65,12 @@ export function getPool(): Pool {
     pool.on("error", (err) => {
       logger.error({ err }, "Unexpected error on idle database client");
     });
+
+    // On Vercel Fluid compute, keep the instance alive until idle clients are
+    // closed before it is suspended. Otherwise a frozen instance holds its
+    // connections open and they pile up against the Supavisor client limit.
+    // No-op outside Vercel.
+    attachDatabasePool(pool);
   }
 
   return pool;
