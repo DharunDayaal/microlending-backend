@@ -391,34 +391,40 @@ export async function listCollectionsDueRepo(
   const limitIndex = values.length - 1;
   const offsetIndex = values.length;
 
-  const result = await getPool().query(
+  // Pick the page of loans first, then build tracks for those rows only.
+  // (A COUNT(*) OVER() here made Postgres aggregate tracks for every matching
+  // loan before applying LIMIT.) l.id breaks ties so pages don't overlap.
+  const result = await getPool().query<CollectionDueRow>(
     `
+      WITH page AS (
+        SELECT
+          l.*,
+          u.customer_name,
+          u.phone_number,
+          u.preferred_payment_day
+        FROM loans l
+        JOIN customers u ON u.id = l.customer_id
+        WHERE l.status IN ('ACTIVE', 'OVERDUE') ${dayFilter}
+        ORDER BY u.preferred_payment_day, u.customer_name, l.id
+        LIMIT $${limitIndex} OFFSET $${offsetIndex}
+      )
       SELECT
-        l.*,
-        u.customer_name,
-        u.phone_number,
-        u.preferred_payment_day,
+        p.*,
         COALESCE(t.total_collected, 0)::int AS total_collected,
-        COALESCE(t.tracks, '[]'::json) AS tracks,
-        COUNT(*) OVER()::int AS total
-      FROM loans l
-      JOIN customers u ON u.id = l.customer_id
+        COALESCE(t.tracks, '[]'::json) AS tracks
+      FROM page p
       LEFT JOIN LATERAL (
         SELECT
           SUM(rt.total_collected) AS total_collected,
           json_agg(rt.* ORDER BY rt.week_number) AS tracks
         FROM repayment_tracks rt
-        WHERE rt.loan_id = l.id
+        WHERE rt.loan_id = p.id
       ) t ON true
-      WHERE l.status IN ('ACTIVE', 'OVERDUE') ${dayFilter}
-      ORDER BY u.preferred_payment_day, u.customer_name
-      LIMIT $${limitIndex} OFFSET $${offsetIndex}
+      ORDER BY p.preferred_payment_day, p.customer_name, p.id
     `,
     values,
   );
 
-  const total = result.rows[0]?.total ?? 0;
-  const rows = result.rows.map(({ total: _total, ...row }) => row);
   const summaryResult = await getPool().query(
     `
       SELECT
@@ -433,7 +439,12 @@ export async function listCollectionsDueRepo(
     summaryValues,
   );
 
-  return { rows, total, summary: summaryResult.rows[0] };
+  const summary = summaryResult.rows[0];
+  // every matching loan is ACTIVE or OVERDUE, so this is the full row count
+  const total = summary.active_loans + summary.overdue_loans;
+  const rows = result.rows;
+
+  return { rows, total, summary };
 }
 
 export async function listPaymentsByLoanIdRepo(
