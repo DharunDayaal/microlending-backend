@@ -703,6 +703,27 @@ export async function getCustomerRiskRepo(
   const result = await rows<Record<string, unknown> & { total: number }>(
     `
     WITH ${b},
+    -- Set-based instead of three correlated subqueries per loan (which re-read
+    -- repayment_tracks and loans ~9k times each). Only UNPAID/PARTIAL weeks are
+    -- counted, so filtering on them first keeps this pass small.
+    weeks AS (
+      SELECT rt.loan_id,
+             COUNT(*) FILTER (WHERE rt.status = 'UNPAID') AS missed,
+             COUNT(*) FILTER (WHERE rt.status = 'PARTIAL') AS partial
+      FROM repayment_tracks rt
+      JOIN sl ON sl.id = rt.loan_id
+      WHERE rt.status IN ('UNPAID','PARTIAL')
+        AND ((sl.issued_at AT TIME ZONE '${TZ}')::date + rt.week_number * 7) < ${TODAY}
+      GROUP BY rt.loan_id
+    ),
+    defaults AS (
+      SELECT customer_id, COUNT(*) AS n
+      FROM loans WHERE status = 'DEFAULTED' GROUP BY customer_id
+    ),
+    troubled AS (
+      SELECT DISTINCT customer_id
+      FROM loans WHERE status IN ('OVERDUE','DEFAULTED')
+    ),
     risk AS (
       SELECT lc.id AS loan_id, lc.customer_id, lc.customer_name, lc.phone_number,
              lc.status::text AS status,
@@ -710,20 +731,14 @@ export async function getCustomerRiskRepo(
              lc.dpd::int AS days_past_due,
              COALESCE(t.missed, 0)::int AS missed_weeks,
              COALESCE(t.partial, 0)::int AS partial_weeks,
-             (SELECT COUNT(*) FROM loans d
-               WHERE d.customer_id = lc.customer_id
-                 AND d.status = 'DEFAULTED' AND d.id <> lc.id)::int AS past_defaults,
-             EXISTS (SELECT 1 FROM loans rl
-                      WHERE rl.customer_id = lc.referred_by_id
-                        AND rl.status IN ('OVERDUE','DEFAULTED')) AS referrer_at_risk
+             -- other DEFAULTED loans of the customer (not this one)
+             (COALESCE(d.n, 0)
+               - CASE WHEN lc.status = 'DEFAULTED' THEN 1 ELSE 0 END)::int AS past_defaults,
+             (tr.customer_id IS NOT NULL) AS referrer_at_risk
       FROM lc
-      LEFT JOIN LATERAL (
-        SELECT COUNT(*) FILTER (WHERE rt.status = 'UNPAID') AS missed,
-               COUNT(*) FILTER (WHERE rt.status = 'PARTIAL') AS partial
-        FROM repayment_tracks rt
-        WHERE rt.loan_id = lc.id
-          AND (lc.issued_date + rt.week_number * 7) < ${TODAY}
-      ) t ON true
+      LEFT JOIN weeks t ON t.loan_id = lc.id
+      LEFT JOIN defaults d ON d.customer_id = lc.customer_id
+      LEFT JOIN troubled tr ON tr.customer_id = lc.referred_by_id
       WHERE lc.status IN (${LIVE}) AND lc.outstanding > 0
     )
     SELECT r.*,
@@ -733,7 +748,7 @@ export async function getCustomerRiskRepo(
            )::float8 AS risk_score,
            COUNT(*) OVER()::int AS total
     FROM risk r
-    ORDER BY risk_score DESC, r.outstanding DESC
+    ORDER BY risk_score DESC, r.outstanding DESC, r.loan_id
     LIMIT $${lIdx} OFFSET $${oIdx}
     `,
     values,
