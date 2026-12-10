@@ -183,7 +183,7 @@ const overdue: ExportDefinition = {
                    ELSE (${TODAY} - (b.issued_date + t.first_week * 7)) END::int AS days_overdue,
               t.overdue_amount,
               (b.total_payable_amount - t.collected)::int AS outstanding,
-              lp.last_payment::text AS last_payment,
+              (lp.last_paid_at AT TIME ZONE '${TZ}')::date::text AS last_payment,
               COALESCE(NULLIF(emp.user_name, ''), NULLIF(emp.email, ''), emp.phone_number) AS added_by
          FROM b
          LEFT JOIN LATERAL (
@@ -195,10 +195,8 @@ const overdue: ExportDefinition = {
              FROM repayment_tracks rt
             WHERE rt.loan_id = b.id
          ) t ON true
-         LEFT JOIN LATERAL (
-           SELECT (MAX(p.paid_at) AT TIME ZONE '${TZ}')::date AS last_payment
-             FROM payments p WHERE p.loan_id = b.id
-         ) lp ON true
+         -- last payment time kept by triggers (migration 018)
+         LEFT JOIN loan_stats lp ON lp.loan_id = b.id
          LEFT JOIN users emp ON emp.id = b.created_by
         ORDER BY b.id`,
       values,

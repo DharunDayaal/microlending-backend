@@ -124,9 +124,10 @@ const LOAN_FACTS = (ownerExpr: string) => `
                  * l.weekly_payable_amount) AS expected
     FROM loans l
     JOIN customers c ON c.id = l.customer_id
-    LEFT JOIN LATERAL (
-      SELECT SUM(rt.total_collected) AS collected FROM repayment_tracks rt WHERE rt.loan_id = l.id
-    ) t ON true`;
+    -- per-loan running total (migration 018)
+    LEFT JOIN (
+      SELECT loan_id, collected_amount AS collected FROM loan_stats
+    ) t ON t.loan_id = l.id`;
 
 const pct = (num: string, den: string) =>
   `ROUND(100.0 * ${num} / NULLIF(${den}, 0), 1)::float8`;

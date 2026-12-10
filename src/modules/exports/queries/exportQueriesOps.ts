@@ -164,9 +164,10 @@ const customerList: ExportDefinition = {
                   COALESCE(SUM(GREATEST(l.total_payable_amount - COALESCE(c.collected, 0), 0))
                            FILTER (WHERE l.status IN ('ACTIVE','OVERDUE','DEFAULTED')), 0)::int AS outstanding
              FROM loans l
-             LEFT JOIN LATERAL (
-               SELECT SUM(rt.total_collected) AS collected FROM repayment_tracks rt WHERE rt.loan_id = l.id
-             ) c ON true
+             -- per-loan running total (migration 018)
+             LEFT JOIN (
+               SELECT loan_id, collected_amount AS collected FROM loan_stats
+             ) c ON c.loan_id = l.id
             WHERE l.customer_id = u.id
          ) lv ON true
         WHERE TRUE ${where}
@@ -265,17 +266,17 @@ const loansRegister: ExportDefinition = {
               l.nominal_amount, l.upfront_fee,
               (l.total_payable_amount - l.nominal_amount) AS interest,
               l.total_payable_amount, l.total_weeks, l.weekly_payable_amount,
-              pd.paid,
-              GREATEST(l.total_payable_amount - pd.paid, 0) AS outstanding,
+              COALESCE(pd.paid, 0) AS paid,
+              GREATEST(l.total_payable_amount - COALESCE(pd.paid, 0), 0) AS outstanding,
               ${NAME("emp")} AS added_by, ${NAME("adm")} AS team_admin
          FROM loans l
          JOIN customers u ON u.id = l.customer_id
          LEFT JOIN users emp ON emp.id = u.created_by
          LEFT JOIN users adm ON adm.id = l.owning_admin_id
-         LEFT JOIN LATERAL (
-           SELECT COALESCE(SUM(rt.total_collected), 0)::int AS paid
-             FROM repayment_tracks rt WHERE rt.loan_id = l.id
-         ) pd ON true
+         -- per-loan running total (migration 018)
+         LEFT JOIN (
+           SELECT loan_id, collected_amount::int AS paid FROM loan_stats
+         ) pd ON pd.loan_id = l.id
         WHERE TRUE ${where}
         ORDER BY l.issued_at DESC, l.id DESC
         LIMIT ${lim}`,
@@ -361,16 +362,16 @@ const closedLoans: ExportDefinition = {
               ${istDay("l.closed_at")}::text AS closed_date,
               (${istDay("l.closed_at")} - ${istDay("l.issued_at")})::int AS days_ran,
               l.nominal_amount, l.total_payable_amount,
-              pd.collected,
-              GREATEST(l.total_payable_amount - pd.collected, 0) AS shortfall,
+              COALESCE(pd.collected, 0) AS collected,
+              GREATEST(l.total_payable_amount - COALESCE(pd.collected, 0), 0) AS shortfall,
               ${NAME("emp")} AS added_by
          FROM loans l
          JOIN customers u ON u.id = l.customer_id
          LEFT JOIN users emp ON emp.id = u.created_by
-         LEFT JOIN LATERAL (
-           SELECT COALESCE(SUM(rt.total_collected), 0)::int AS collected
-             FROM repayment_tracks rt WHERE rt.loan_id = l.id
-         ) pd ON true
+         -- per-loan running total (migration 018)
+         LEFT JOIN (
+           SELECT loan_id, collected_amount::int AS collected FROM loan_stats
+         ) pd ON pd.loan_id = l.id
         WHERE TRUE ${where}
         ORDER BY l.closed_at, l.id
         LIMIT ${lim}`,
