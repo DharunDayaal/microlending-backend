@@ -64,6 +64,8 @@ export interface UserLoanRow {
   status: LoanStatus | null;
   issued_at: Date | null;
   closed_at: Date | null;
+  preferred_payment_day: Week | null;
+  total_collected: number;
 }
 
 export interface DashboardSummary {

@@ -268,11 +268,13 @@ export async function findLoanWithDetailsRepo(
     `
       SELECT
         l.*,
+        c.preferred_payment_day,
         COALESCE(t.total_collected, 0)::int AS total_collected,
         COALESCE(t.paid_weeks, 0)::int AS paid_weeks,
         COALESCE(t.partial_weeks, 0)::int AS partial_weeks,
         COALESCE(t.tracks, '[]'::json) AS tracks
       FROM loans l
+      JOIN customers c ON c.id = l.customer_id
       LEFT JOIN LATERAL (
         SELECT
           SUM(rt.total_collected) AS total_collected,
@@ -287,6 +289,33 @@ export async function findLoanWithDetailsRepo(
     [id],
   );
   return result.rows[0] ?? null;
+}
+
+/**
+ * The repayment tracks of several loans in one query, grouped by loan and
+ * sorted by week. Used to add the schedule to list pages.
+ */
+export async function findTracksByLoanIdsRepo(
+  loanIds: string[],
+  client: Pool | PoolClient = getPool(),
+): Promise<Map<string, RepaymentTrack[]>> {
+  const tracksByLoan = new Map<string, RepaymentTrack[]>(
+    loanIds.map((id) => [id, []]),
+  );
+  if (loanIds.length === 0) return tracksByLoan;
+
+  const result = await client.query<RepaymentTrack>(
+    `
+      SELECT * FROM repayment_tracks
+      WHERE loan_id = ANY($1::uuid[])
+      ORDER BY loan_id, week_number
+    `,
+    [loanIds],
+  );
+  for (const track of result.rows) {
+    tracksByLoan.get(track.loan_id)?.push(track);
+  }
+  return tracksByLoan;
 }
 
 export async function listLoansRepo(
@@ -338,6 +367,7 @@ export async function listLoansRepo(
         l.*,
         u.customer_name,
         u.phone_number,
+        u.preferred_payment_day,
         -- per-loan running total (migration 018); a lookup in the select list
         -- runs only for the rows on this page
         COALESCE((SELECT ls.collected_amount FROM loan_stats ls WHERE ls.loan_id = l.id), 0)::int AS total_collected,

@@ -313,8 +313,13 @@ export async function findLoansByUserIdRepo(
       SELECT
         l.id AS loan_id, l.customer_id, l.issued_by_admin_id, l.owning_admin_id, l.nominal_amount, l.upfront_fee, l.disbursed_amount,
         l.total_payable_amount, l.weekly_payable_amount, l.total_months, l.total_weeks,
-        l.status, l.issued_at, l.closed_at
+        l.status, l.issued_at, l.closed_at,
+        c.preferred_payment_day,
+        -- running total kept by triggers (migration 018)
+        COALESCE(ls.collected_amount, 0)::int AS total_collected
       FROM loans l
+      JOIN customers c ON c.id = l.customer_id
+      LEFT JOIN loan_stats ls ON ls.loan_id = l.id
       WHERE l.customer_id = $1
       ORDER BY l.issued_at DESC, l.id DESC
       LIMIT $2 OFFSET $3
