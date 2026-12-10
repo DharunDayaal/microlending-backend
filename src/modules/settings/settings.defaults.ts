@@ -42,4 +42,11 @@ export const DEFAULT_SETTINGS: SettingsGroups = {
     approval_review_hours_min: 24,
     approval_review_hours_max: 48,
   },
+  // nothing is enforced until the super admin sets min_version
+  app: {
+    min_version: "",
+    latest_version: "",
+    android_url: "",
+    ios_url: "",
+  },
 };

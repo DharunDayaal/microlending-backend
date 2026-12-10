@@ -14,15 +14,31 @@ import type {
   CreateLoanPayload,
   ListLoansFilters,
   Loan,
+  LoanQuote,
   LoanStatus,
   LoanWithSummary,
+  RepaymentTrack,
+  ScheduleWeek,
   Weekday,
+  WithSchedule,
 } from "./loan.types";
-import { isPastDue } from "./loan.utils";
 import type { PoolClient } from "pg";
 import { AUDIT } from "../audit/audit.actions";
 import { recordAudit } from "../audit/audit.service";
-import { getSettings } from "../settings/settings.service";
+import {
+  assertWithinLimits,
+  findLimitProblems,
+  getSettings,
+} from "../settings/settings.service";
+import * as AuthRepository from "../auth/auth.repository";
+import { calculateLoanAmounts, calculateTotalWeeks } from "./loan.utils";
+import { addDays, todayInIndia } from "../../shared/utils/indiaDate";
+import {
+  buildSchedule,
+  collectWeekOn,
+  type ScheduleInput,
+  type ScheduleOptions,
+} from "./loan.schedule";
 
 type AuditMeta = Record<string, unknown>;
 
@@ -106,16 +122,40 @@ function getLoanScope(user: RequestingUser): {
   };
 }
 
-/** settings.schedule.overdue_grace_weeks: weeks after the term before "overdue". */
-function deriveIsOverdue(
-  loan: Pick<Loan, "status" | "issued_at" | "total_weeks">,
-  outstandingBalance: number,
-  overdueGraceWeeks: number,
-): boolean {
-  if (outstandingBalance <= 0) return false;
-  if (loan.status === "OVERDUE") return true; // flipped by the nightly job or by collectPayment
-  // Fallback for the gap between the term (plus grace) ending and the next cron run
-  return loan.status === "ACTIVE" && isPastDue(loan, overdueGraceWeeks);
+/** A loan row plus what the schedule rules read; tracks are loaded if missing. */
+type LoanForSchedule = Omit<ScheduleInput, "tracks"> & {
+  id: string;
+  tracks?: RepaymentTrack[];
+};
+
+/** "Today" and the grace weeks the schedule rules use, read once per request. */
+export async function scheduleOptions(): Promise<ScheduleOptions> {
+  const { schedule } = await getSettings();
+  return {
+    today: todayInIndia(),
+    overdueGraceWeeks: schedule.overdue_grace_weeks,
+  };
+}
+
+/**
+ * Adds `schedule` to each loan, and the week rows too when `withWeeks` is set.
+ * Loans without their tracks get them in one query for the whole page.
+ * Callers read `scheduleOptions()` alongside their main query, so the
+ * settings lookup doesn't add a round trip.
+ */
+export async function attachSchedules<T extends LoanForSchedule>(
+  loans: T[],
+  options: ScheduleOptions,
+  { withWeeks = false } = {},
+): Promise<(T & WithSchedule & { weeks?: ScheduleWeek[] })[]> {
+  const needTracks = loans.filter((loan) => !loan.tracks).map((l) => l.id);
+  const tracksByLoan = await LoanRepository.findTracksByLoanIdsRepo(needTracks);
+
+  return loans.map((loan) => {
+    const tracks = loan.tracks ?? tracksByLoan.get(loan.id) ?? [];
+    const { schedule, weeks } = buildSchedule({ ...loan, tracks }, options);
+    return withWeeks ? { ...loan, schedule, weeks } : { ...loan, schedule };
+  });
 }
 
 const TERMINAL_STATUSES: LoanStatus[] = ["PAID_OFF", "CLOSED", "DEFAULTED"];
@@ -151,6 +191,128 @@ export async function assertCanIssueLoan(
     );
   }
   return customer.owning_admin_id;
+}
+
+/** Loan terms as sent by the app; anything left out uses the defaults. */
+export interface LoanTermsInput {
+  nominal_amount: number;
+  total_months?: number;
+  upfront_fee_percentage?: number;
+  interest_percentage?: number;
+}
+
+/**
+ * Fills in the terms the caller left out with their defaults. An employee with
+ * no defaults of their own uses the defaults of the admin they belong to.
+ */
+async function resolveLoanTerms(user: RequestingUser, input: LoanTermsInput) {
+  const requester = await AuthRepository.findAdminByIdRepo(user.id);
+  if (!requester) {
+    throw new AppError(404, "Requesting user not found");
+  }
+
+  let defaultsSource = requester;
+  if (
+    requester.role === "USER" &&
+    requester.default_upfront_fee_percentage === null
+  ) {
+    const managingAdmin = await AuthRepository.findAdminByIdRepo(
+      requester.admin_id!,
+    );
+    if (!managingAdmin) {
+      throw new AppError(404, "Managing admin not found");
+    }
+    defaultsSource = managingAdmin;
+  }
+
+  return {
+    principal: input.nominal_amount,
+    feePercent:
+      input.upfront_fee_percentage ??
+      defaultsSource.default_upfront_fee_percentage!,
+    interestPercent:
+      input.interest_percentage ?? defaultsSource.default_interest_percentage!,
+    months: input.total_months ?? defaultsSource.default_total_months!,
+  };
+}
+
+/**
+ * The amounts and weeks of a new loan with these terms. Throws a 400 when the
+ * terms are outside the limits. Used by issue loan.
+ */
+export async function prepareNewLoan(
+  user: RequestingUser,
+  input: LoanTermsInput,
+) {
+  const terms = await resolveLoanTerms(user, input);
+  const { limits, schedule } = await getSettings();
+  assertWithinLimits(limits, {
+    principal: terms.principal,
+    months: terms.months,
+    fee: terms.feePercent,
+    interest: terms.interestPercent,
+  });
+
+  const totalWeeks = calculateTotalWeeks(
+    terms.months,
+    schedule.weeks_per_month,
+  );
+  return {
+    months: terms.months,
+    totalWeeks,
+    amounts: calculateLoanAmounts(
+      terms.principal,
+      terms.feePercent,
+      terms.interestPercent,
+      totalWeeks,
+    ),
+  };
+}
+
+/**
+ * What issuing a loan with these terms today would save, for the preview.
+ * Same defaults and maths as issuing. Terms outside the limits are not an
+ * error here: they come back in `limit_errors` so the form can show them.
+ */
+export async function quoteLoan(
+  user: RequestingUser,
+  input: LoanTermsInput,
+): Promise<LoanQuote> {
+  const terms = await resolveLoanTerms(user, input);
+  const { limits, schedule } = await getSettings();
+  const limitErrors = findLimitProblems(limits, {
+    principal: terms.principal,
+    months: terms.months,
+    fee: terms.feePercent,
+    interest: terms.interestPercent,
+  });
+
+  const totalWeeks = calculateTotalWeeks(
+    terms.months,
+    schedule.weeks_per_month,
+  );
+  const issuedOn = todayInIndia();
+  const dueDates = Array.from({ length: totalWeeks }, (_, i) =>
+    addDays(issuedOn, (i + 1) * 7),
+  );
+
+  return {
+    nominal_amount: terms.principal,
+    upfront_fee_percentage: terms.feePercent,
+    interest_percentage: terms.interestPercent,
+    total_months: terms.months,
+    ...calculateLoanAmounts(
+      terms.principal,
+      terms.feePercent,
+      terms.interestPercent,
+      totalWeeks,
+    ),
+    total_weeks: totalWeeks,
+    first_due_date: dueDates[0] ?? null,
+    due_dates: dueDates,
+    limits_ok: limitErrors.length === 0,
+    limit_errors: limitErrors,
+  };
 }
 
 export async function createLoan(
@@ -215,8 +377,9 @@ export async function collectPayment(
     overdueGraceWeeks: schedule.overdue_grace_weeks,
   };
 
+  let result: Awaited<ReturnType<typeof collectPaymentTx>>;
   try {
-    return await withTransaction((client) =>
+    result = await withTransaction((client) =>
       collectPaymentTx(
         client,
         loanId,
@@ -244,6 +407,17 @@ export async function collectPayment(
     }
     throw error;
   }
+
+  // read after the commit, so the schedule includes this payment
+  const saved = await LoanRepository.findLoanWithDetailsRepo(loanId);
+  const [withSchedule] = await attachSchedules([saved!], {
+    today: todayInIndia(),
+    overdueGraceWeeks: rules.overdueGraceWeeks,
+  });
+  return {
+    ...result,
+    loan: { ...result.loan, schedule: withSchedule.schedule },
+  };
 }
 
 /** Worked out from settings before the transaction starts. */
@@ -262,7 +436,7 @@ async function collectPaymentTx(
   opts: CollectPaymentOptions,
   { collectedAt, overdueGraceWeeks }: PaymentRules,
   meta?: AuditMeta,
-): Promise<CollectPaymentResult> {
+): Promise<Omit<CollectPaymentResult, "loan"> & { loan: Loan }> {
   const loan = await LoanRepository.findLoanByIdForUpdateRepo(client, loanId);
   if (!loan) {
     throw new AppError(404, "Loan not found");
@@ -335,6 +509,16 @@ async function collectPaymentTx(
     );
   }
 
+  // The week "Record payment" would have used, from the tracks before this payment.
+  const tracksBefore = (
+    await LoanRepository.findTracksByLoanIdsRepo([loanId], client)
+  ).get(loanId)!;
+  const expectedWeek = collectWeekOn(
+    loan.issued_at,
+    tracksBefore,
+    todayInIndia(),
+  );
+
   const weekIsPastTerm = weekNumber > loan.total_weeks;
   const track = await LoanRepository.findOrCreateTrackForUpdateRepo(
     client,
@@ -347,6 +531,8 @@ async function collectPaymentTx(
   // Clashes are accepted (the money was collected) but flagged for review.
   const flags: string[] = [];
   if (track.status === "PAID") flags.push("WEEK_ALREADY_PAID");
+  // a week later than the expected one was paid early or a week was skipped
+  if (weekNumber > expectedWeek) flags.push("WEEK_AHEAD_OF_SCHEDULE");
   if (
     (await LoanRepository.countOtherCollectorPaymentsRepo(
       client,
@@ -462,17 +648,14 @@ export async function getLoanById(
   }
   await assertLoanAccess(loan, user);
 
-  const { schedule } = await getSettings();
-  const outstandingBalance = loan.total_payable_amount - loan.total_collected;
+  const { schedule, weeks } = buildSchedule(loan, await scheduleOptions());
 
   return {
     ...loan,
-    outstanding_amount: outstandingBalance,
-    is_overdue: deriveIsOverdue(
-      loan,
-      outstandingBalance,
-      schedule.overdue_grace_weeks,
-    ),
+    outstanding_amount: loan.total_payable_amount - loan.total_collected,
+    is_overdue: schedule.is_overdue,
+    schedule,
+    weeks,
     tracks: loan.tracks.map((track) => ({
       ...track,
       remaining_balance: Math.max(
@@ -493,21 +676,19 @@ export async function listLoans(
     owning_admin_id: scope.owningAdminId,
     customer_created_by: scope.createdBy,
   };
-  const [{ rows, total }, { schedule }] = await Promise.all([
+  const [{ rows, total }, options] = await Promise.all([
     LoanRepository.listLoansRepo(scopedFilters),
-    getSettings(),
+    scheduleOptions(),
   ]);
+  const withSchedule = await attachSchedules(rows, options);
 
-  const withOverdue = rows.map((row) => ({
-    ...row,
-    is_overdue: deriveIsOverdue(
-      row,
-      row.total_payable_amount - row.total_collected,
-      schedule.overdue_grace_weeks,
-    ),
-  }));
-
-  return { rows: withOverdue, total };
+  return {
+    rows: withSchedule.map((row) => ({
+      ...row,
+      is_overdue: row.schedule.is_overdue,
+    })),
+    total,
+  };
 }
 
 export async function updateLoanStatus(
@@ -635,28 +816,26 @@ export async function listCollectionsDue(
     referred_customers: number;
   };
 }> {
-  const [{ rows, total, summary }, { schedule }] = await Promise.all([
+  const [{ rows, total, summary }, options] = await Promise.all([
     LoanRepository.listCollectionsDueRepo(
       page,
       limit,
       preferredPaymentDay,
       getLoanScope(user),
     ),
-    getSettings(),
+    scheduleOptions(),
   ]);
 
-  const mappedRows = rows.map((loan) => {
-    const outstandingBalance = loan.total_payable_amount - loan.total_collected;
-    return {
-      ...loan,
-      outstanding_amount: outstandingBalance,
-      is_overdue: deriveIsOverdue(
-        loan,
-        outstandingBalance,
-        schedule.overdue_grace_weeks,
-      ),
-    };
+  // these rows already carry their tracks, so no extra query. The week rows
+  // are for the Borrowers screen, which shows them without opening the loan.
+  const withSchedule = await attachSchedules(rows, options, {
+    withWeeks: true,
   });
+  const mappedRows = withSchedule.map((loan) => ({
+    ...loan,
+    outstanding_amount: loan.total_payable_amount - loan.total_collected,
+    is_overdue: loan.schedule.is_overdue,
+  }));
 
   return { rows: mappedRows, total, summary };
 }

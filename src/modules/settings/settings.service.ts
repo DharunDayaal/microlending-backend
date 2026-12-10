@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS } from "./settings.defaults";
 import * as Repo from "./settings.repository";
 import type {
   AppSettings,
+  AppVersionSettings,
   AuthSettings,
   LimitsSettings,
   SettingsGroupName,
@@ -72,13 +73,14 @@ export async function getSettings(
   };
 }
 
-/** What the sign-in and register screens need before login. */
+/** What the app needs before login: sign-in rules and the required version. */
 export async function getPublicSettings(): Promise<{
   version: number;
   auth: AuthSettings;
+  app: AppVersionSettings;
 }> {
-  const { version, auth } = await getSettings();
-  return { version, auth };
+  const { version, auth, app } = await getSettings();
+  return { version, auth, app };
 }
 
 /** { "limits.max_fee_percent": 20 } style diff of the keys that changed. */
@@ -174,40 +176,57 @@ export async function updateSettings(
   });
 }
 
+type LoanTerms = {
+  principal?: number;
+  months: number;
+  fee: number;
+  interest: number;
+};
+
 /**
- * Throws a 400 when loan terms are outside the global limits. Used when a loan
- * is issued (with a principal) and when loan defaults are set (without one).
+ * Every way the loan terms break the global limits, as messages; empty when
+ * they are fine. The principal is checked only when one is given.
  */
-export function assertWithinLimits(
+export function findLimitProblems(
   limits: LimitsSettings,
-  terms: { principal?: number; months: number; fee: number; interest: number },
-): void {
+  terms: LoanTerms,
+): string[] {
+  const problems: string[] = [];
   if (
     terms.principal !== undefined &&
     (terms.principal < limits.min_principal ||
       terms.principal > limits.max_principal)
   ) {
-    throw new AppError(
-      400,
+    problems.push(
       `Loan amount must be between ${limits.min_principal} and ${limits.max_principal}`,
     );
   }
   if (terms.months < limits.min_months || terms.months > limits.max_months) {
-    throw new AppError(
-      400,
+    problems.push(
       `Term must be between ${limits.min_months} and ${limits.max_months} months`,
     );
   }
   if (terms.fee < 0 || terms.fee > limits.max_fee_percent) {
-    throw new AppError(
-      400,
+    problems.push(
       `Upfront fee must be between 0 and ${limits.max_fee_percent}%`,
     );
   }
   if (terms.interest < 0 || terms.interest > limits.max_interest_percent) {
-    throw new AppError(
-      400,
+    problems.push(
       `Interest must be between 0 and ${limits.max_interest_percent}%`,
     );
   }
+  return problems;
+}
+
+/**
+ * Throws a 400 with the first problem when loan terms are outside the global
+ * limits. Used when a loan is issued and when loan defaults are set.
+ */
+export function assertWithinLimits(
+  limits: LimitsSettings,
+  terms: LoanTerms,
+): void {
+  const [firstProblem] = findLimitProblems(limits, terms);
+  if (firstProblem) throw new AppError(400, firstProblem);
 }

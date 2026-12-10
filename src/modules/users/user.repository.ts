@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from "pg";
 import { getPool } from "../../config/database";
 import type { CreateUserSchema } from "./user.schema";
 import type {
+  CreditCycle,
   CustomerProfile,
   DashboardSummary,
   FlatCustomerProfile,
@@ -260,6 +261,43 @@ export async function getUserByIdRepo(
   };
 }
 
+/**
+ * The customer's finished loans, newest first, with how each one ended.
+ * Late uses the same rule as credit_history.delayed_count: a week was overdue.
+ */
+export async function findCreditCyclesRepo(
+  customerId: string,
+): Promise<CreditCycle[]> {
+  const result = await getPool().query<CreditCycle>(
+    `
+      SELECT cycle_no, loan_id, amount, issued_at, closed_at, outcome
+      FROM (
+        -- numbered over every loan, so cycle 3 is the customer's third loan
+        SELECT
+          ROW_NUMBER() OVER (ORDER BY l.issued_at, l.id)::int AS cycle_no,
+          l.id AS loan_id,
+          l.nominal_amount AS amount,
+          l.issued_at,
+          l.closed_at,
+          CASE
+            WHEN l.status = 'DEFAULTED' THEN 'DEFAULTED'
+            WHEN COALESCE(ls.overdued_weeks, 0) > 0 THEN 'DELAYED'
+            WHEN l.status = 'PAID_OFF' THEN 'PAID'
+            ELSE 'CLOSED'
+          END AS outcome,
+          l.status
+        FROM loans l
+        LEFT JOIN loan_stats ls ON ls.loan_id = l.id
+        WHERE l.customer_id = $1
+      ) every_loan
+      WHERE status IN ('PAID_OFF', 'CLOSED', 'DEFAULTED')
+      ORDER BY cycle_no DESC
+    `,
+    [customerId],
+  );
+  return result.rows;
+}
+
 export async function updateUserRepo(
   userId: string,
   payload: UpdateUserPayload,
@@ -313,8 +351,13 @@ export async function findLoansByUserIdRepo(
       SELECT
         l.id AS loan_id, l.customer_id, l.issued_by_admin_id, l.owning_admin_id, l.nominal_amount, l.upfront_fee, l.disbursed_amount,
         l.total_payable_amount, l.weekly_payable_amount, l.total_months, l.total_weeks,
-        l.status, l.issued_at, l.closed_at
+        l.status, l.issued_at, l.closed_at,
+        c.preferred_payment_day,
+        -- running total kept by triggers (migration 018)
+        COALESCE(ls.collected_amount, 0)::int AS total_collected
       FROM loans l
+      JOIN customers c ON c.id = l.customer_id
+      LEFT JOIN loan_stats ls ON ls.loan_id = l.id
       WHERE l.customer_id = $1
       ORDER BY l.issued_at DESC, l.id DESC
       LIMIT $2 OFFSET $3

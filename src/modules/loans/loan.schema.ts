@@ -12,6 +12,14 @@ export const createLoanSchema = z.object({
   interest_percentage: z.number().min(0).max(100).optional(),
 });
 
+/** The loan terms of createLoanSchema, without the customer or the date. */
+export const quoteLoanSchema = createLoanSchema.pick({
+  nominal_amount: true,
+  total_months: true,
+  upfront_fee_percentage: true,
+  interest_percentage: true,
+});
+
 export const collectPaymentSchema = z.object({
   week_number: z.number().int().positive(),
   amount_paid: z.number().int(),
@@ -58,6 +66,7 @@ export const listPaymentsQuerySchema = z.object({
 });
 
 export type CreateLoanSchema = z.infer<typeof createLoanSchema>;
+export type QuoteLoanSchema = z.infer<typeof quoteLoanSchema>;
 export type CollectPaymentSchema = z.infer<typeof collectPaymentSchema>;
 export type ListLoansQuerySchema = z.infer<typeof listLoansQuerySchema>;
 export type CollectionsDueQuerySchema = z.infer<

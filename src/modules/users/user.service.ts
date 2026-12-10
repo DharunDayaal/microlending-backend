@@ -11,10 +11,12 @@ import {
   listUsersRepo,
   findCustomerForUpdateRepo,
   findActiveAdminRepo,
+  findCreditCyclesRepo,
 } from "./user.repository";
 import type { CreateUserSchema } from "./user.schema";
 import type { RequestingUser } from "../auth/auth.types";
-import type { Loan } from "../loans/loan.types";
+import type { Loan, WithSchedule } from "../loans/loan.types";
+import { attachSchedules, scheduleOptions } from "../loans/loan.service";
 import type {
   GetUsersOnWeekdayPayload,
   UpdateUserPayload,
@@ -112,12 +114,20 @@ export async function createUser(
 }
 
 export async function getUserById(userId: string, user: RequestingUser) {
-  const result = await getUserByIdRepo(userId);
+  // both at once; the cycles are only returned once access is checked
+  const [result, cycles] = await Promise.all([
+    getUserByIdRepo(userId),
+    findCreditCyclesRepo(userId),
+  ]);
   if (!result) {
     throw new AppError(404, "User not found");
   }
   assertCustomerAccess(result, user);
-  return result;
+
+  return {
+    ...result,
+    credit_history: { ...result.credit_history, cycles },
+  };
 }
 
 export async function getUsersOnWeekday(
@@ -172,31 +182,51 @@ export async function getUserLoans(
   id: string,
   user: RequestingUser,
   page: PageParams,
-): Promise<{ rows: Loan[]; metadata: PaginationMetadata }> {
+): Promise<{
+  rows: (Loan & WithSchedule)[];
+  metadata: PaginationMetadata;
+}> {
   await requireCustomerAccess(id, user);
 
-  const result = pageFromExtraRow(
-    await findLoansByUserIdRepo(id, page.limit, pageOffset(page)),
-    page,
+  const [loanRows, options] = await Promise.all([
+    findLoansByUserIdRepo(id, page.limit, pageOffset(page)),
+    scheduleOptions(),
+  ]);
+  const result = pageFromExtraRow(loanRows, page);
+
+  const loans: Loan[] = result.rows.map((row) => ({
+    id: row.loan_id!,
+    customer_id: row.customer_id!,
+    issued_by_admin_id: row.issued_by_admin_id!,
+    owning_admin_id: row.owning_admin_id!,
+    nominal_amount: row.nominal_amount!,
+    upfront_fee: row.upfront_fee!,
+    disbursed_amount: row.disbursed_amount!,
+    total_payable_amount: row.total_payable_amount!,
+    weekly_payable_amount: row.weekly_payable_amount!,
+    total_months: row.total_months!,
+    total_weeks: row.total_weeks!,
+    status: row.status!,
+    issued_at: row.issued_at!,
+    closed_at: row.closed_at,
+  }));
+
+  // the schedule needs the collected total and collection day, which aren't
+  // part of the loan object this endpoint returns
+  const scheduled = await attachSchedules(
+    loans.map((loan, i) => ({
+      ...loan,
+      total_collected: result.rows[i].total_collected,
+      preferred_payment_day: result.rows[i].preferred_payment_day,
+    })),
+    options,
   );
 
   return {
     metadata: result.metadata,
-    rows: result.rows.map((row) => ({
-      id: row.loan_id!,
-      customer_id: row.customer_id!,
-      issued_by_admin_id: row.issued_by_admin_id!,
-      owning_admin_id: row.owning_admin_id!,
-      nominal_amount: row.nominal_amount!,
-      upfront_fee: row.upfront_fee!,
-      disbursed_amount: row.disbursed_amount!,
-      total_payable_amount: row.total_payable_amount!,
-      weekly_payable_amount: row.weekly_payable_amount!,
-      total_months: row.total_months!,
-      total_weeks: row.total_weeks!,
-      status: row.status!,
-      issued_at: row.issued_at!,
-      closed_at: row.closed_at,
+    rows: loans.map((loan, i) => ({
+      ...loan,
+      schedule: scheduled[i].schedule,
     })),
   };
 }
