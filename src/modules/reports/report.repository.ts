@@ -42,10 +42,9 @@ export async function getCashOutstandingTotalsRepo(
         COALESCE(SUM(c.collected), 0)::int AS total_collected
       FROM loans l
       JOIN customers u ON u.id = l.customer_id
+      -- per-loan running total (migration 018)
       LEFT JOIN (
-        SELECT loan_id, SUM(total_collected) AS collected
-        FROM repayment_tracks
-        GROUP BY loan_id
+        SELECT loan_id, collected_amount AS collected FROM loan_stats
       ) c ON c.loan_id = l.id
       WHERE l.STATUS IN ('ACTIVE', 'OVERDUE', 'DEFAULTED') ${clause}
     `,
@@ -69,10 +68,9 @@ export async function getEarningsTotalsRepo(scope: ReportScope = {}): Promise<{
         COALESCE(SUM(l.total_payable_amount - l.nominal_amount), 0)::int AS interest_expected
       FROM loans l
       JOIN customers u ON u.id = l.customer_id
+      -- per-loan running total (migration 018)
       LEFT JOIN (
-        SELECT loan_id, SUM(total_collected) AS collected
-        FROM repayment_tracks
-        GROUP BY loan_id
+        SELECT loan_id, collected_amount AS collected FROM loan_stats
       ) c ON c.loan_id = l.id
       WHERE 1 = 1 ${clause}
     `,
@@ -117,10 +115,9 @@ export async function getOverdueLoans(
           )::int AS days_past_due
         FROM loans l
         JOIN customers u ON u.id = l.customer_id
+        -- per-loan running total (migration 018)
         LEFT JOIN (
-          SELECT loan_id, SUM(total_collected) AS collected
-          FROM repayment_tracks
-          GROUP BY loan_id
+          SELECT loan_id, collected_amount AS collected FROM loan_stats
         ) c ON c.loan_id = l.id
         WHERE l.status IN ('ACTIVE', 'OVERDUE', 'DEFAULTED') ${clause}
       ) x
