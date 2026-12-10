@@ -101,11 +101,10 @@ function base(scope: Scope, values: unknown[]): string {
       CROSS JOIN LATERAL (
         SELECT GREATEST(0, ${TODAY} - (i.issued_date + s.total_weeks * 7))::int AS raw
       ) d
+      -- running totals kept by triggers (migration 018) instead of summing
+      -- every repayment track on each request
       LEFT JOIN (
-        SELECT rt.loan_id, SUM(rt.total_collected) AS collected
-        FROM repayment_tracks rt
-        WHERE rt.loan_id IN (SELECT id FROM sl)
-        GROUP BY rt.loan_id
+        SELECT loan_id, collected_amount AS collected FROM loan_stats
       ) c ON c.loan_id = s.id
     )`;
 }
@@ -390,6 +389,7 @@ export async function getAgingRepo(
       WHERE status IN (${LIVE}) AND outstanding > 0
     ) x
     GROUP BY 1, 2
+    ORDER BY 2, 1
     `,
     values,
   );
@@ -609,7 +609,7 @@ export async function getMaturingLoansRepo(
     WHERE status IN ('ACTIVE','OVERDUE')
       AND outstanding > 0
       AND maturity_date BETWEEN ${TODAY} AND ${TODAY} + $${dIdx}::int
-    ORDER BY maturity_date, outstanding DESC
+    ORDER BY maturity_date, outstanding DESC, id
     LIMIT $${lIdx} OFFSET $${oIdx}
     `,
     values,
