@@ -49,6 +49,16 @@ export interface AuthSettings {
   approval_review_hours_max: number;
 }
 
+/** The forced app update. An empty min_version means no version is blocked. */
+export interface AppVersionSettings {
+  /** e.g. "1.1.0": older apps get 426 APP_UPDATE_REQUIRED */
+  min_version: string;
+  /** the newest version in the stores, for an optional "update available" hint */
+  latest_version: string;
+  android_url: string;
+  ios_url: string;
+}
+
 export interface SettingsGroups {
   limits: LimitsSettings;
   loan_defaults: LoanDefaultsSettings;
@@ -56,6 +66,7 @@ export interface SettingsGroups {
   schedule: ScheduleSettings;
   offline: OfflineSettings;
   auth: AuthSettings;
+  app: AppVersionSettings;
 }
 
 export type SettingsGroupName = keyof SettingsGroups;

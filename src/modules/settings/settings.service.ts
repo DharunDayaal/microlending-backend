@@ -8,6 +8,7 @@ import { DEFAULT_SETTINGS } from "./settings.defaults";
 import * as Repo from "./settings.repository";
 import type {
   AppSettings,
+  AppVersionSettings,
   AuthSettings,
   LimitsSettings,
   SettingsGroupName,
@@ -72,13 +73,14 @@ export async function getSettings(
   };
 }
 
-/** What the sign-in and register screens need before login. */
+/** What the app needs before login: sign-in rules and the required version. */
 export async function getPublicSettings(): Promise<{
   version: number;
   auth: AuthSettings;
+  app: AppVersionSettings;
 }> {
-  const { version, auth } = await getSettings();
-  return { version, auth };
+  const { version, auth, app } = await getSettings();
+  return { version, auth, app };
 }
 
 /** { "limits.max_fee_percent": 20 } style diff of the keys that changed. */

@@ -1,4 +1,5 @@
 import type { SettingsGroups, SettingsIssue } from "./settings.types";
+import { compareVersions, isVersion } from "./appVersion";
 
 /**
  * Checks a complete settings record (the PATCH merged onto the current one).
@@ -86,7 +87,7 @@ export function validateSettings(s: SettingsGroups): SettingsIssue[] {
     }
   };
 
-  const { limits, loan_defaults, presets, schedule, offline, auth } = s;
+  const { limits, loan_defaults, presets, schedule, offline, auth, app } = s;
 
   // limits
   aboveZero("limits.min_principal", limits.min_principal);
@@ -183,6 +184,41 @@ export function validateSettings(s: SettingsGroups): SettingsIssue[] {
       value: auth.approval_review_hours_max,
       message:
         "auth.approval_review_hours_max must be at least auth.approval_review_hours_min",
+    });
+  }
+
+  // app: versions look like "1.1.0", links are https, both may be left empty
+  for (const field of ["min_version", "latest_version"] as const) {
+    if (app[field] && !isVersion(app[field])) {
+      fail({
+        field: `app.${field}`,
+        rule: "version",
+        value: app[field],
+        message: `app.${field} must look like 1.2.3`,
+      });
+    }
+  }
+  for (const field of ["android_url", "ios_url"] as const) {
+    if (app[field] && !app[field].startsWith("https://")) {
+      fail({
+        field: `app.${field}`,
+        rule: "https_url",
+        value: app[field],
+        message: `app.${field} must be an https:// link`,
+      });
+    }
+  }
+  if (
+    isVersion(app.min_version) &&
+    isVersion(app.latest_version) &&
+    compareVersions(app.latest_version, app.min_version) < 0
+  ) {
+    fail({
+      field: "app.latest_version",
+      rule: "at_least",
+      other: "app.min_version",
+      value: app.latest_version,
+      message: "app.latest_version must be at least app.min_version",
     });
   }
 

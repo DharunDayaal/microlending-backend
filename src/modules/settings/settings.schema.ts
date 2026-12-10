@@ -65,6 +65,15 @@ export const settingsPatchSchema = z.strictObject({
     })
     .partial()
     .optional(),
+  app: z
+    .strictObject({
+      min_version: z.string().trim(),
+      latest_version: z.string().trim(),
+      android_url: z.string().trim(),
+      ios_url: z.string().trim(),
+    })
+    .partial()
+    .optional(),
 });
 
 /** "presets.fee[3]" from ["presets", "fee", 3] */

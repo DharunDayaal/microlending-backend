@@ -8,6 +8,7 @@ import analyticsRouter from "./modules/analytics/analytics.routes";
 import insightsRouter from "./modules/analytics/insights.routes";
 import { adminsRouter, meRouter } from "./modules/profile/profile.routes";
 import settingsRouter from "./modules/settings/settings.routes";
+import { requireSupportedAppVersion } from "./modules/settings/appVersion.middleware";
 import employeeRouter from "./modules/employees/employee.routes";
 import auditRouter from "./modules/audit/audit.routes";
 import exportRouter, {
@@ -17,10 +18,14 @@ import exportRouter, {
 /** Every /api route. Each module owns its router; this file only mounts them. */
 const apiRouter = Router();
 
-// public (rbacAuth also lets the public auth routes through)
-apiRouter.use("/auth", authRouter);
 // called by the export queue with its own secret, not a user token
 apiRouter.use("/internal/exports", exportWorkerRouter);
+
+// every route below needs a supported app version (settings.app.min_version)
+apiRouter.use(requireSupportedAppVersion);
+
+// public (rbacAuth also lets the public auth routes through)
+apiRouter.use("/auth", authRouter);
 
 apiRouter.use("/users", rbacAuth, userRouter);
 apiRouter.use("/loans", rbacAuth, loanRouter);
