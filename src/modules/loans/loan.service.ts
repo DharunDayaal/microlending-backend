@@ -14,6 +14,7 @@ import type {
   CreateLoanPayload,
   ListLoansFilters,
   Loan,
+  LoanQuote,
   LoanStatus,
   LoanWithSummary,
   RepaymentTrack,
@@ -24,8 +25,14 @@ import type {
 import type { PoolClient } from "pg";
 import { AUDIT } from "../audit/audit.actions";
 import { recordAudit } from "../audit/audit.service";
-import { getSettings } from "../settings/settings.service";
-import { todayInIndia } from "../../shared/utils/indiaDate";
+import {
+  assertWithinLimits,
+  findLimitProblems,
+  getSettings,
+} from "../settings/settings.service";
+import * as AuthRepository from "../auth/auth.repository";
+import { calculateLoanAmounts, calculateTotalWeeks } from "./loan.utils";
+import { addDays, todayInIndia } from "../../shared/utils/indiaDate";
 import {
   buildSchedule,
   collectWeekOn,
@@ -184,6 +191,128 @@ export async function assertCanIssueLoan(
     );
   }
   return customer.owning_admin_id;
+}
+
+/** Loan terms as sent by the app; anything left out uses the defaults. */
+export interface LoanTermsInput {
+  nominal_amount: number;
+  total_months?: number;
+  upfront_fee_percentage?: number;
+  interest_percentage?: number;
+}
+
+/**
+ * Fills in the terms the caller left out with their defaults. An employee with
+ * no defaults of their own uses the defaults of the admin they belong to.
+ */
+async function resolveLoanTerms(user: RequestingUser, input: LoanTermsInput) {
+  const requester = await AuthRepository.findAdminByIdRepo(user.id);
+  if (!requester) {
+    throw new AppError(404, "Requesting user not found");
+  }
+
+  let defaultsSource = requester;
+  if (
+    requester.role === "USER" &&
+    requester.default_upfront_fee_percentage === null
+  ) {
+    const managingAdmin = await AuthRepository.findAdminByIdRepo(
+      requester.admin_id!,
+    );
+    if (!managingAdmin) {
+      throw new AppError(404, "Managing admin not found");
+    }
+    defaultsSource = managingAdmin;
+  }
+
+  return {
+    principal: input.nominal_amount,
+    feePercent:
+      input.upfront_fee_percentage ??
+      defaultsSource.default_upfront_fee_percentage!,
+    interestPercent:
+      input.interest_percentage ?? defaultsSource.default_interest_percentage!,
+    months: input.total_months ?? defaultsSource.default_total_months!,
+  };
+}
+
+/**
+ * The amounts and weeks of a new loan with these terms. Throws a 400 when the
+ * terms are outside the limits. Used by issue loan.
+ */
+export async function prepareNewLoan(
+  user: RequestingUser,
+  input: LoanTermsInput,
+) {
+  const terms = await resolveLoanTerms(user, input);
+  const { limits, schedule } = await getSettings();
+  assertWithinLimits(limits, {
+    principal: terms.principal,
+    months: terms.months,
+    fee: terms.feePercent,
+    interest: terms.interestPercent,
+  });
+
+  const totalWeeks = calculateTotalWeeks(
+    terms.months,
+    schedule.weeks_per_month,
+  );
+  return {
+    months: terms.months,
+    totalWeeks,
+    amounts: calculateLoanAmounts(
+      terms.principal,
+      terms.feePercent,
+      terms.interestPercent,
+      totalWeeks,
+    ),
+  };
+}
+
+/**
+ * What issuing a loan with these terms today would save, for the preview.
+ * Same defaults and maths as issuing. Terms outside the limits are not an
+ * error here: they come back in `limit_errors` so the form can show them.
+ */
+export async function quoteLoan(
+  user: RequestingUser,
+  input: LoanTermsInput,
+): Promise<LoanQuote> {
+  const terms = await resolveLoanTerms(user, input);
+  const { limits, schedule } = await getSettings();
+  const limitErrors = findLimitProblems(limits, {
+    principal: terms.principal,
+    months: terms.months,
+    fee: terms.feePercent,
+    interest: terms.interestPercent,
+  });
+
+  const totalWeeks = calculateTotalWeeks(
+    terms.months,
+    schedule.weeks_per_month,
+  );
+  const issuedOn = todayInIndia();
+  const dueDates = Array.from({ length: totalWeeks }, (_, i) =>
+    addDays(issuedOn, (i + 1) * 7),
+  );
+
+  return {
+    nominal_amount: terms.principal,
+    upfront_fee_percentage: terms.feePercent,
+    interest_percentage: terms.interestPercent,
+    total_months: terms.months,
+    ...calculateLoanAmounts(
+      terms.principal,
+      terms.feePercent,
+      terms.interestPercent,
+      totalWeeks,
+    ),
+    total_weeks: totalWeeks,
+    first_due_date: dueDates[0] ?? null,
+    due_dates: dueDates,
+    limits_ok: limitErrors.length === 0,
+    limit_errors: limitErrors,
+  };
 }
 
 export async function createLoan(

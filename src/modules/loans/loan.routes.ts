@@ -5,6 +5,7 @@ import {
   createLoanSchema,
   listLoansQuerySchema,
   listPaymentsQuerySchema,
+  quoteLoanSchema,
   updateLoanStatusSchema,
 } from "./loan.schema";
 import { validateBody } from "../../shared/middleware/validateBody";
@@ -18,6 +19,11 @@ loanRouter.post(
   "/issue",
   validateBody(createLoanSchema),
   LoanController.createLoan,
+);
+loanRouter.post(
+  "/quote",
+  validateBody(quoteLoanSchema),
+  LoanController.quoteLoan,
 );
 loanRouter.post(
   "/collect/payment/:loanId",

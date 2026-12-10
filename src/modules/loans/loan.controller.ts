@@ -12,16 +12,11 @@ import type {
   CreateLoanSchema,
   ListLoansQuerySchema,
   ListPaymentsQuerySchema,
+  QuoteLoanSchema,
 } from "./loan.schema";
 import type { CreateLoanPayload } from "./loan.types";
 import * as LoanService from "./loan.service";
-import * as AuthRepository from "../auth/auth.repository";
 import { auditContext } from "../audit/audit.service";
-import { assertWithinLimits, getSettings } from "../settings/settings.service";
-import { calculateTotalWeeks } from "./loan.utils";
-
-const percentOf = (amount: number, percent: number) =>
-  Math.round((amount * percent) / 100);
 
 export async function createLoan(
   req: Request,
@@ -38,8 +33,6 @@ export async function createLoan(
       interest_percentage,
     } = req.body as CreateLoanSchema;
 
-    const adminId = req.user!.id;
-
     const owningAdminId = await LoanService.assertCanIssueLoan(
       customer_id,
       req.user!,
@@ -50,57 +43,25 @@ export async function createLoan(
       throw new AppError(400, "Customer already has an active loan");
     }
 
-    const requester = await AuthRepository.findAdminByIdRepo(req.user!.id);
-    if (!requester) {
-      throw new AppError(404, "Requesting user not found");
-    }
-
-    let defaultsSource = requester;
-    if (
-      requester.role === "USER" &&
-      requester.default_upfront_fee_percentage === null
-    ) {
-      // No personal override — fall back to the admin they belong to.
-      const managingAdmin = await AuthRepository.findAdminByIdRepo(
-        requester.admin_id!,
-      );
-      if (!managingAdmin) {
-        throw new AppError(404, "Managing admin not found");
-      }
-      defaultsSource = managingAdmin;
-    }
-
-    const feePercent =
-      upfront_fee_percentage ?? defaultsSource.default_upfront_fee_percentage!;
-    const interestPercent =
-      interest_percentage ?? defaultsSource.default_interest_percentage!;
-    const months = total_months ?? defaultsSource.default_total_months!;
-
-    const { limits, schedule } = await getSettings();
-    assertWithinLimits(limits, {
-      principal: nominal_amount,
-      months,
-      fee: feePercent,
-      interest: interestPercent,
-    });
-
-    const totalWeeks = calculateTotalWeeks(months, schedule.weeks_per_month);
-
-    const upfrontFee = percentOf(nominal_amount, feePercent);
-    const disbursedAmount = nominal_amount - upfrontFee;
-    const totalPayableAmount =
-      nominal_amount + percentOf(nominal_amount, interestPercent);
-    const weeklyPayableAmount = Math.ceil(totalPayableAmount / totalWeeks);
+    const { months, totalWeeks, amounts } = await LoanService.prepareNewLoan(
+      req.user!,
+      {
+        nominal_amount,
+        total_months,
+        upfront_fee_percentage,
+        interest_percentage,
+      },
+    );
 
     const payload: CreateLoanPayload = {
       customer_id,
-      issued_by_admin_id: adminId,
+      issued_by_admin_id: req.user!.id,
       owning_admin_id: owningAdminId,
       nominal_amount,
-      upfront_fee: upfrontFee,
-      disbursed_amount: disbursedAmount,
-      total_payable_amount: totalPayableAmount,
-      weekly_payable_amount: weeklyPayableAmount,
+      upfront_fee: amounts.upfront_fee,
+      disbursed_amount: amounts.disbursed_amount,
+      total_payable_amount: amounts.total_payable_amount,
+      weekly_payable_amount: amounts.weekly_payable_amount,
       total_months: months,
       total_weeks: totalWeeks,
       issued_at: issued_at ?? new Date(),
@@ -117,6 +78,22 @@ export async function createLoan(
     if ((error as { code?: string }).code === PG_UNIQUE_VIOLATION_ERROR_CODE) {
       return next(new AppError(400, "User already has an active loan"));
     }
+    next(error);
+  }
+}
+
+export async function quoteLoan(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const quote = await LoanService.quoteLoan(
+      req.user!,
+      req.body as QuoteLoanSchema,
+    );
+    successResponse(200, res, { quote }, "Loan quote calculated");
+  } catch (error) {
     next(error);
   }
 }

@@ -209,3 +209,21 @@ export interface LoanSchedule {
 export interface WithSchedule {
   schedule: LoanSchedule;
 }
+
+export interface LoanQuote {
+  nominal_amount: number;
+  upfront_fee_percentage: number;
+  interest_percentage: number;
+  total_months: number;
+  upfront_fee: number;
+  disbursed_amount: number;
+  interest: number;
+  total_payable_amount: number;
+  weekly_payable_amount: number;
+  total_weeks: number;
+  first_due_date: string | null;
+  due_dates: string[];
+  /** false when issuing these terms would be refused */
+  limits_ok: boolean;
+  limit_errors: string[];
+}

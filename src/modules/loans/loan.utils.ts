@@ -8,3 +8,30 @@ export function calculateTotalWeeks(
 ): number {
   return Math.round(totalMonths * weeksPerMonth);
 }
+
+const percentOf = (amount: number, percent: number) =>
+  Math.round((amount * percent) / 100);
+
+/**
+ * The money a loan with these terms stores. Issuing a loan and the quote
+ * endpoint both use this, so the preview always matches what gets saved.
+ * Fee and interest are rounded to whole rupees; the weekly amount rounds up.
+ */
+export function calculateLoanAmounts(
+  principal: number,
+  feePercent: number,
+  interestPercent: number,
+  totalWeeks: number,
+) {
+  const upfrontFee = percentOf(principal, feePercent);
+  const interest = percentOf(principal, interestPercent);
+  const totalPayable = principal + interest;
+  return {
+    upfront_fee: upfrontFee,
+    disbursed_amount: principal - upfrontFee,
+    interest,
+    total_payable_amount: totalPayable,
+    weekly_payable_amount:
+      totalWeeks > 0 ? Math.ceil(totalPayable / totalWeeks) : 0,
+  };
+}

@@ -45,6 +45,11 @@ const rbacRules: RBACRule[] = [
   },
   {
     method: "POST",
+    path: "/api/loans/quote",
+    roles: [...ALL],
+  },
+  {
+    method: "POST",
     path: "/api/loans/collect/payment/:loanId",
     roles: [...ALL],
   },
