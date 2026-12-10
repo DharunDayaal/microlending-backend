@@ -11,6 +11,7 @@ import {
   listUsersRepo,
   findCustomerForUpdateRepo,
   findActiveAdminRepo,
+  findCreditCyclesRepo,
 } from "./user.repository";
 import type { CreateUserSchema } from "./user.schema";
 import type { RequestingUser } from "../auth/auth.types";
@@ -113,12 +114,20 @@ export async function createUser(
 }
 
 export async function getUserById(userId: string, user: RequestingUser) {
-  const result = await getUserByIdRepo(userId);
+  // both at once; the cycles are only returned once access is checked
+  const [result, cycles] = await Promise.all([
+    getUserByIdRepo(userId),
+    findCreditCyclesRepo(userId),
+  ]);
   if (!result) {
     throw new AppError(404, "User not found");
   }
   assertCustomerAccess(result, user);
-  return result;
+
+  return {
+    ...result,
+    credit_history: { ...result.credit_history, cycles },
+  };
 }
 
 export async function getUsersOnWeekday(

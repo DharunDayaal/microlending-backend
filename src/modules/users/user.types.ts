@@ -87,6 +87,20 @@ export interface CreditHistorySummary {
   default_count: number;
   total_loans: number;
   on_time_ratio: number;
+  /** finished loans, newest first */
+  cycles?: CreditCycle[];
+}
+
+/** One finished loan in the customer's credit history. */
+export interface CreditCycle {
+  /** 1 for the customer's first loan, counting every loan they had */
+  cycle_no: number;
+  loan_id: string;
+  amount: number;
+  issued_at: Date;
+  closed_at: Date | null;
+  /** DELAYED: at least one week was overdue, however the loan ended */
+  outcome: "PAID" | "DELAYED" | "DEFAULTED" | "CLOSED";
 }
 
 export interface ReferralStats {
