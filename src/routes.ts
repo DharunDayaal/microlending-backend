@@ -6,10 +6,6 @@ import loanRouter from "./modules/loans/loan.routes";
 import reportRouter from "./modules/reports/report.routes";
 import analyticsRouter from "./modules/analytics/analytics.routes";
 import insightsRouter from "./modules/analytics/insights.routes";
-import {
-  analyticsCache,
-  clearAnalyticsCacheOnWrite,
-} from "./modules/analytics/analytics.cache";
 import { adminsRouter, meRouter } from "./modules/profile/profile.routes";
 import settingsRouter from "./modules/settings/settings.routes";
 import employeeRouter from "./modules/employees/employee.routes";
@@ -21,8 +17,6 @@ import exportRouter, {
 /** Every /api route. Each module owns its router; this file only mounts them. */
 const apiRouter = Router();
 
-apiRouter.use(clearAnalyticsCacheOnWrite);
-
 // public (rbacAuth also lets the public auth routes through)
 apiRouter.use("/auth", authRouter);
 // called by the export queue with its own secret, not a user token
@@ -31,14 +25,8 @@ apiRouter.use("/internal/exports", exportWorkerRouter);
 apiRouter.use("/users", rbacAuth, userRouter);
 apiRouter.use("/loans", rbacAuth, loanRouter);
 apiRouter.use("/reports", rbacAuth, reportRouter);
-// both analytics routers on one mount so auth runs once, then the response cache
-apiRouter.use(
-  "/analytics",
-  rbacAuth,
-  analyticsCache,
-  analyticsRouter,
-  insightsRouter,
-);
+// both analytics routers on one mount so auth runs once
+apiRouter.use("/analytics", rbacAuth, analyticsRouter, insightsRouter);
 apiRouter.use("/me", rbacAuth, meRouter);
 apiRouter.use("/admins", rbacAuth, adminsRouter);
 apiRouter.use("/settings", rbacAuth, settingsRouter);
