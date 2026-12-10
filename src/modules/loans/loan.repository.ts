@@ -338,7 +338,9 @@ export async function listLoansRepo(
         l.*,
         u.customer_name,
         u.phone_number,
-        COALESCE((SELECT SUM(rt.total_collected) FROM repayment_tracks rt WHERE rt.loan_id = l.id), 0)::int AS total_collected,
+        -- per-loan running total (migration 018); a lookup in the select list
+        -- runs only for the rows on this page
+        COALESCE((SELECT ls.collected_amount FROM loan_stats ls WHERE ls.loan_id = l.id), 0)::int AS total_collected,
         COUNT(*) OVER()::int AS total
       FROM loans l
       JOIN customers u ON u.id = l.customer_id

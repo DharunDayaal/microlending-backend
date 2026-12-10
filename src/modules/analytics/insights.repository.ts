@@ -108,20 +108,34 @@ export async function getCohortsRepo(
   const w = v2.length;
   const curveSql = `
     WITH ${ld2},
-    cum AS (
-      SELECT date_trunc('month', ld.issued_date)::date AS cohort,
-             g.w AS week,
-             ld.total_payable_amount AS payable,
-             LEAST(ld.total_payable_amount,
-                   LEAST(g.w, ld.total_weeks) * ld.weekly_payable_amount) AS expected,
-             LEAST(ld.total_payable_amount, COALESCE((
-               SELECT SUM(p.amount_paid) FROM payments p
-                WHERE p.loan_id = ld.id
-                  AND (p.paid_at AT TIME ZONE '${TZ}')::date <= ld.issued_date + g.w * 7
-             ), 0)) AS paid
+    grid AS (
+      SELECT ld.*, g.w
       FROM ld
       CROSS JOIN generate_series(1, $${w}::int) AS g(w)
       WHERE ld.issued_date + g.w * 7 <= ${TODAY}
+    ),
+    -- Payments bucketed into the first week whose end (issued + 7w) they fall
+    -- on or before; a running sum over the weeks then gives "paid by week w".
+    -- (A correlated SUM per loan x week here re-read payments ~100k times.)
+    paid_weekly AS (
+      SELECT p.loan_id,
+             GREATEST(1, CEIL(((p.paid_at AT TIME ZONE '${TZ}')::date - ld.issued_date) / 7.0))::int AS w,
+             SUM(p.amount_paid) AS amount
+      FROM payments p
+      JOIN ld ON ld.id = p.loan_id
+      GROUP BY 1, 2
+    ),
+    cum AS (
+      SELECT date_trunc('month', g.issued_date)::date AS cohort,
+             g.w AS week,
+             g.total_payable_amount AS payable,
+             LEAST(g.total_payable_amount,
+                   LEAST(g.w, g.total_weeks) * g.weekly_payable_amount) AS expected,
+             LEAST(g.total_payable_amount, COALESCE(
+               SUM(pw.amount) OVER (PARTITION BY g.id ORDER BY g.w), 0
+             )) AS paid
+      FROM grid g
+      LEFT JOIN paid_weekly pw ON pw.loan_id = g.id AND pw.w = g.w
     )
     SELECT cohort::text AS cohort, week,
            COUNT(*)::int AS loans,

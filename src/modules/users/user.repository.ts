@@ -197,14 +197,16 @@ export async function getUserByIdRepo(
         COUNT(*) FILTER (WHERE l.status = 'DEFAULTED') AS default_count,
         COUNT(*) FILTER (
           WHERE l.status IN ('PAID_OFF', 'CLOSED', 'OVERDUE')
-          AND EXISTS (SELECT 1 FROM repayment_tracks rt WHERE rt.loan_id = l.id AND rt.is_overdued)
+          AND COALESCE(ls.overdued_weeks, 0) > 0
         ) AS delayed_count,
         COUNT(*) FILTER (
-          WHERE (l.status IN ('PAID_OFF', 'CLOSED') AND NOT EXISTS (SELECT 1 FROM repayment_tracks rt WHERE rt.loan_id = l.id AND rt.is_overdued))
-            OR (l.status = 'ACTIVE' AND NOT EXISTS (SELECT 1 FROM repayment_tracks rt WHERE rt.loan_id = l.id AND rt.is_overdued))
+          WHERE l.status IN ('PAID_OFF', 'CLOSED', 'ACTIVE')
+          AND COALESCE(ls.overdued_weeks, 0) = 0
         ) AS on_time_count,
         COUNT(*) AS total_loans
       FROM loans l
+      -- weeks with is_overdued, kept by triggers (migration 018)
+      LEFT JOIN loan_stats ls ON ls.loan_id = l.id
       WHERE l.customer_id = c.id
     ) credit ON true
     LEFT JOIN LATERAL (
