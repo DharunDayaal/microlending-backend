@@ -72,7 +72,10 @@ export const updateSettings = wrap(async (req, res) => {
   const settings = await Service.updateSettings(
     req.user!,
     patch,
-    { expectedVersion: versionFromHeader(req.header("If-Match")) },
+    {
+      expectedVersion: versionFromHeader(req.header("If-Match")),
+      appVersion: req.header("X-App-Version"),
+    },
     auditContext(req),
   );
   sendSettings(req, res, settings, "Settings updated successfully");
