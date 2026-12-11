@@ -292,10 +292,15 @@ export async function quoteLoan(
     terms.months,
     schedule.weeks_per_month,
   );
+  // Only terms that can be issued get due dates: a term past the limits
+  // (say a million months) would otherwise build millions of dates.
   const issuedOn = todayInIndia();
-  const dueDates = Array.from({ length: totalWeeks }, (_, i) =>
-    addDays(issuedOn, (i + 1) * 7),
-  );
+  const dueDates =
+    limitErrors.length > 0
+      ? []
+      : Array.from({ length: totalWeeks }, (_, i) =>
+          addDays(issuedOn, (i + 1) * 7),
+        );
 
   return {
     nominal_amount: terms.principal,
