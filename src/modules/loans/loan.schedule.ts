@@ -73,22 +73,26 @@ export function currentWeekOn(
 
 /**
  * The week a new payment ("Record payment") should be booked against: the
- * current week, but never at or before the latest week that already has money.
+ * current week, but after the latest week that is fully paid. A week with
+ * part of its money stays the collect week until it is paid, so the rest
+ * of a partial payment goes against the same week.
  * Missed weeks are not filled from here; they are collected on their own row.
  * Past the term it keeps counting (13, 14, ...).
+ * It can be after the current week (this week is paid): a payment for it is
+ * refused until that week starts.
  */
 export function collectWeekOn(
   issuedAt: Date | string,
   tracks: Pick<RepaymentTrack, "week_number" | "total_collected" | "status">[],
   today: IndiaDate,
 ): number {
-  const latestWeekWithMoney = Math.max(
-    0,
+  const firstWeekAfterMoney = Math.max(
+    1,
     ...tracks
       .filter((t) => t.total_collected > 0 || t.status !== "UNPAID")
-      .map((t) => t.week_number),
+      .map((t) => (t.status === "PAID" ? t.week_number + 1 : t.week_number)),
   );
-  return Math.max(latestWeekWithMoney + 1, currentWeekOn(issuedAt, today));
+  return Math.max(firstWeekAfterMoney, currentWeekOn(issuedAt, today));
 }
 
 /**
