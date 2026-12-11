@@ -35,7 +35,8 @@ import { calculateLoanAmounts, calculateTotalWeeks } from "./loan.utils";
 import { addDays, todayInIndia } from "../../shared/utils/indiaDate";
 import {
   buildSchedule,
-  collectWeekOn,
+  currentWeekOn,
+  dueDateOfWeek,
   type ScheduleInput,
   type ScheduleOptions,
 } from "./loan.schedule";
@@ -497,6 +498,21 @@ async function collectPaymentTx(
     );
   }
 
+  // A week that hasn't started can't be paid: the current week is the
+  // latest one. (A retry of an accepted payment returned above.)
+  const today = todayInIndia();
+  const currentWeek = currentWeekOn(loan.issued_at, today);
+  if (weekNumber > currentWeek) {
+    const opensOn = addDays(dueDateOfWeek(loan.issued_at, weekNumber - 1), 1);
+    throw new AppError(
+      400,
+      `Week ${weekNumber} hasn't started yet. Payments for it can be recorded from ${opensOn}.`,
+      true,
+      "WEEK_NOT_STARTED",
+      { current_week: currentWeek, opens_on: opensOn },
+    );
+  }
+
   const collectedBefore = await LoanRepository.sumTotalCollectedForLoanRepo(
     client,
     loanId,
@@ -508,16 +524,6 @@ async function collectPaymentTx(
       `Amount exceeds the outstanding balance of ${outstanding}`,
     );
   }
-
-  // The week "Record payment" would have used, from the tracks before this payment.
-  const tracksBefore = (
-    await LoanRepository.findTracksByLoanIdsRepo([loanId], client)
-  ).get(loanId)!;
-  const expectedWeek = collectWeekOn(
-    loan.issued_at,
-    tracksBefore,
-    todayInIndia(),
-  );
 
   const weekIsPastTerm = weekNumber > loan.total_weeks;
   const track = await LoanRepository.findOrCreateTrackForUpdateRepo(
@@ -531,8 +537,6 @@ async function collectPaymentTx(
   // Clashes are accepted (the money was collected) but flagged for review.
   const flags: string[] = [];
   if (track.status === "PAID") flags.push("WEEK_ALREADY_PAID");
-  // a week later than the expected one was paid early or a week was skipped
-  if (weekNumber > expectedWeek) flags.push("WEEK_AHEAD_OF_SCHEDULE");
   if (
     (await LoanRepository.countOtherCollectorPaymentsRepo(
       client,
