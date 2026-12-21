@@ -18,7 +18,7 @@
     "prepare": "husky"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
+    "@biomejs/biome": "2.6.11",
     "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^21.3.0",
     "@faker-js/faker": "^10.6.0",
@@ -26,14 +26,14 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/jsonwebtoken": "^9.0.10",
-    "@types/node": "^26.6.2",
+    "@types/node": "^26.6.12",
     "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.23.1",
     "autocannon": "^8.0.0",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.0",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",
