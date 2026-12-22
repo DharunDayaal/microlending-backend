@@ -16,6 +16,7 @@ import type {
   SettingsPatch,
 } from "./settings.types";
 import { validateSettings } from "./settings.validation";
+import { checkAppVersion } from "./appVersion";
 
 type AuditMeta = Record<string, unknown>;
 
@@ -103,6 +104,8 @@ function diffSettings(before: SettingsGroups, after: SettingsGroups) {
 export interface UpdateSettingsOptions {
   /** from If-Match: refuse the change when someone saved a newer version */
   expectedVersion?: number;
+  /** the caller's X-App-Version header, if it sent one */
+  appVersion?: string;
 }
 
 /**
@@ -151,6 +154,32 @@ export async function updateSettings(
         true,
         "SETTINGS_INVALID",
         { errors: issues },
+      );
+    }
+
+    // A minimum above the caller's own app would lock out the admin making
+    // the change (and with it the way to undo it). Tools that send no
+    // version header aren't checked.
+    if (
+      options.appVersion !== undefined &&
+      next.app.min_version !== current.app.min_version &&
+      checkAppVersion(options.appVersion, next.app)
+    ) {
+      throw new AppError(
+        400,
+        `app.min_version can't be above the version of the app you are using (${options.appVersion})`,
+        true,
+        "SETTINGS_INVALID",
+        {
+          errors: [
+            {
+              field: "app.min_version",
+              rule: "above_own_version",
+              value: next.app.min_version,
+              message: "app.min_version can't be above your own app version",
+            },
+          ],
+        },
       );
     }
 

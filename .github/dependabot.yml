@@ -6,6 +6,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # pdfkit 0.21+ needs fontkit 3, which is ESM-only. Vercel can't require() it,
+      # so the function crashes on startup.
+      - dependency-name: pdfkit
+        versions: [">=0.21.0"]
     commit-message:
       prefix: chore
       include: scope
