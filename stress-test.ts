@@ -31,6 +31,7 @@ async function getAuthToken(): Promise<string> {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
+      "X-App-Version": "1.0.0",
     },
     body: JSON.stringify({
       email: "dharundayaal@gmail.com",
