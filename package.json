@@ -36,7 +36,7 @@
     "typescript": "^7.0.2"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.119.0",
+    "@supabase/supabase-js": "^2.121.0",
     "@vercel/functions": "^3.12.2",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.6",
